@@ -1,0 +1,25 @@
+{
+  "name": "XSave 视频保存",
+  "short_name": "XSave",
+  "description": "自建 X (Twitter) 最高清视频解析与保存工具，支持敏感视频与 iOS 快捷指令。",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F5F6F8",
+  "theme_color": "#12151C",
+  "icons": [
+    {
+      "src": "/static/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/static/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

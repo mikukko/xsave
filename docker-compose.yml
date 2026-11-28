@@ -1,0 +1,14 @@
+services:
+  xsave:
+    build: .
+    container_name: xsave
+    restart: unless-stopped
+    ports:
+      - "8765:8765"
+    environment:
+      # 部署公网时强烈建议设置一个自定义密钥，留空则无需鉴权
+      - API_TOKEN=
+      - COOKIES_FILE=/data/cookies.txt
+    volumes:
+      # 将宿主机导出的 cookies.txt 挂载到 /data/cookies.txt 即可解锁敏感/受限视频
+      - ./data:/data
