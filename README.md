@@ -62,7 +62,7 @@ X 对标记为 NSFW（年龄限制）或私密保护的推文屏蔽了所有匿�
 |---|---|
 | `GET /api/status` | 查看服务状态、Cookie、`yt-dlp` 与 `ffmpeg` 状态 |
 | `GET /api/parse?url=<推文URL>&engine=auto\|fxtwitter\|syndication\|vxtwitter\|twitsave\|ytdlp` | 完整解析推文视频 / GIF / 原图元数据与下载地址 |
-| `GET /api/shortcut?url=<推文URL>&media_type=all\|video\|gif\|photo&as_gif=0\|1&format=text\|json` | 专为 iOS 快捷指令优化的极简接口 |
+| `GET /api/shortcut?url=<推文URL>&media_type=all\|video\|gif\|photo&as_gif=auto\|1\|0&format=text\|json` | 专为 iOS 快捷指令优化的极简接口（`as_gif=auto` 默认自动将 X GIF 推文转为真实 `.gif` 动图） |
 | `GET /api/download?url=<twimg链接>&filename=<文件名>` | 带白名单校验的流式下载代理 |
 | `GET /api/gif?url=<twimg_mp4链接>&filename=<文件名.gif>` | 通过 `ffmpeg` 调色板将 X 循环 MP4 实时转为真实 `.gif` 动图 |
 | `GET /api/download-zip?url=<图1>&url=<图2>&filename=<文件名.zip>` | 将多张推文原图打包为 `.zip` 一键下载 |

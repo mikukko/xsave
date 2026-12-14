@@ -160,9 +160,9 @@ async def api_shortcut(
     media_type: str = Query(default="all", description="all | video | gif | photo"),
     format: str = Query(default="json", description="json 或 text（纯文本返回直链）"),
     proxy: int = Query(default=0, description="1 表示返回本服务器代理下载地址，0 表示返回原始 CDN 直链"),
-    as_gif: int = Query(default=0, description="1 表示对 GIF/短视频返回真实 .gif 转码下载链接"),
+    as_gif: str = Query(default="auto", description="auto（GIF推文自动转真.gif）| 1（短视频也强制转.gif）| 0（保持原MP4）"),
 ) -> Any:
-    """专为 iOS 快捷指令设计的极简接口（支持视频 / GIF / 图片，跳过体积探测以实现最快响应）。"""
+    """专为 iOS 快捷指令设计的极简接口（支持视频 / 真实 GIF 动图 / 图片，跳过体积探测以实现最快响应）。"""
     try:
         result = await parse_tweet(url, engine=engine, probe_size=False)
     except ParseError as exc:
@@ -191,9 +191,14 @@ async def api_shortcut(
             return PlainTextResponse(msg, status_code=404)
         return JSONResponse(status_code=404, content={"ok": False, "error": msg})
 
+    gif_mode = (as_gif or "auto").lower().strip()
     urls: list[str] = []
     for m in targets:
-        if as_gif and m.get("gif_download_url"):
+        want_gif = (
+            (gif_mode in {"1", "true", "yes"})
+            or (gif_mode == "auto" and m.get("type") == "gif")
+        )
+        if want_gif and m.get("gif_download_url"):
             urls.append(m["gif_download_url"])
         elif proxy and m.get("best_download_url"):
             urls.append(m["best_download_url"])
@@ -223,8 +228,8 @@ async def api_shortcut(
 async def api_gif(
     url: str = Query(..., description="来自 video.twimg.com 的 GIF/短视频 MP4 直链"),
     filename: str = Query(default="x_animation.gif"),
-    fps: int = Query(default=15, ge=8, le=25),
-    width: int = Query(default=540, ge=240, le=960),
+    fps: int = Query(default=18, ge=8, le=30),
+    width: int = Query(default=640, ge=240, le=960),
 ) -> Response:
     """将 X 的无声循环 MP4 实时转换为高质量调色板真实 .gif 动图。"""
     if not FFMPEG_BIN:
@@ -265,7 +270,7 @@ async def api_gif(
             import subprocess
 
             proc = subprocess.run(
-                [FFMPEG_BIN, "-y", "-i", str(in_path), "-t", "20", "-vf", vf, "-loop", "0", str(out_path)],
+                [FFMPEG_BIN, "-y", "-i", str(in_path), "-t", "30", "-vf", vf, "-loop", "0", str(out_path)],
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 timeout=60,
