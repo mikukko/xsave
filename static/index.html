@@ -8,11 +8,11 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="XSave" />
-  <title>XSave — X 视频保存</title>
+  <title>XSave — X 媒体保存</title>
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="/static/icons/icon.svg" />
   <link rel="apple-touch-icon" href="/static/icons/icon-192.png" />
-  <link rel="stylesheet" href="/static/app.css" />
+  <link rel="stylesheet" href="/static/app.css?v=6" />
 </head>
 <body>
   <div class="shell">
@@ -33,14 +33,8 @@
 
     <main class="main">
       <section class="capture-section" aria-label="输入推文链接">
-        <div class="mode-tabs" role="tablist" aria-label="下载模式">
-          <button type="button" class="mode-tab active" data-mode="video" role="tab" aria-selected="true">视频</button>
-          <button type="button" class="mode-tab" data-mode="gif" role="tab" aria-selected="false">GIF 动图</button>
-          <button type="button" class="mode-tab" data-mode="image" role="tab" aria-selected="false">高清图片</button>
-        </div>
-
-        <h1 class="headline" id="modeHeadline">保存 X 原画质视频</h1>
-        <p class="subcopy" id="modeSubcopy">粘贴推文链接或分享文案，自动提取最高清 MP4，优先通过多路公开接口解析。</p>
+        <h1 class="headline">保存 X 视频、动图与原图</h1>
+        <p class="subcopy">粘贴任意推文链接或分享文案，自动识别视频、GIF 动图或图片并提取最高清版本。</p>
 
         <form id="parseForm" class="input-bar" autocomplete="off">
           <div class="input-wrap">
@@ -49,7 +43,7 @@
               type="text"
               inputmode="url"
               enterkeyhint="go"
-              placeholder="粘贴 x.com / twitter.com 推文链接"
+              placeholder="粘贴 x.com 推文链接"
               aria-label="推文链接"
               spellcheck="false"
             />
@@ -65,7 +59,7 @@
           <label class="mode-switch">
             <input type="checkbox" id="chkForceYtdlp" />
             <span class="switch-track" aria-hidden="true"></span>
-            <span class="switch-text">强制使用本地 yt-dlp（默认自动优先公开接口）</span>
+            <span class="switch-text">强制使用 yt-dlp</span>
           </label>
           <button type="button" id="btnAuthTrigger" class="link-btn hidden">设置访问密钥</button>
         </div>
@@ -86,20 +80,20 @@
 
       <!-- 解析结果舞台 -->
       <section id="resultStage" class="result-stage hidden" aria-live="polite">
-        <!-- 多图画廊模式（推文为多张图片时展示） -->
+        <!-- 多图画廊模式（推文全为多张图片时自动启用） -->
         <div id="galleryStage" class="gallery-stage hidden">
           <div class="gallery-toolbar">
             <a id="btnZipDownload" class="best-download-btn" href="#" download>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M12 3v13"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/>
               </svg>
-              <span id="zipDownloadLabel">打包下载全部原图</span>
+              <span id="zipDownloadLabel">一键打包全部原图</span>
             </a>
           </div>
           <div id="photoGrid" class="photo-grid"></div>
         </div>
 
-        <!-- 单媒体检视模式（视频 / GIF / 单图） -->
+        <!-- 单媒体 / 混合媒体检视模式（自动按视频 / GIF / 单图渲染） -->
         <div id="singleStage">
           <div id="mediaTabs" class="media-tabs hidden" role="tablist"></div>
 
@@ -120,23 +114,25 @@
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M12 3v13"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/>
               </svg>
-              <span id="bestDownloadLabel">保存最高清 MP4</span>
+              <span id="bestDownloadLabel">保存最高清</span>
             </a>
-            <a id="btnSecondaryAction" class="icon-action-btn hidden" href="#" download>
-              <span>保存为 GIF</span>
-            </a>
-            <button type="button" id="btnCopyBestUrl" class="icon-action-btn" title="复制媒体直链">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
-              </svg>
-              <span>复制直链</span>
-            </button>
+            <div class="secondary-actions">
+              <a id="btnSecondaryAction" class="icon-action-btn hidden" href="#" download>
+                <span>保存原 MP4</span>
+              </a>
+              <button type="button" id="btnCopyBestUrl" class="icon-action-btn" title="复制媒体直链">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                </svg>
+                <span>复制直链</span>
+              </button>
+            </div>
           </div>
 
           <div class="formats-section">
             <div class="section-head">
               <h2 id="formatsHeading">可选清晰度</h2>
-              <span class="hint-text">iOS Safari 点按钮即可直接下载到“文件”</span>
+              <span class="hint-text">Safari 点击后保存至“文件”</span>
             </div>
             <ul id="formatsList" class="formats-list"></ul>
           </div>
@@ -169,34 +165,44 @@
   <!-- 快捷指令配置弹窗 -->
   <dialog id="shortcutDialog" class="sheet-dialog">
     <div class="dialog-header">
-      <h2>iOS 快捷指令配置</h2>
+      <h2>iOS 快捷指令</h2>
       <button type="button" class="close-btn" data-close="shortcutDialog" aria-label="关闭">✕</button>
     </div>
     <div class="dialog-body">
-      <p class="dialog-lead">在 X App 点「分享 → 你的快捷指令」，无需打开网页，直接把最高清 MP4 存入系统相册。</p>
+      <p class="dialog-lead">导入后在 X App 点「分享 → XSave」，自动识别视频（存最高清 MP4）、GIF（自动转真实 .gif 动图）和无压缩原图，直接保存到相册。</p>
+
+      <div class="shortcut-install-box">
+        <a id="btnInstallShortcut" class="best-download-btn" href="/static/XSave.shortcut">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3v13"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/>
+          </svg>
+          <span id="installShortcutLabel">一键添加快捷指令</span>
+        </a>
+      </div>
 
       <div class="code-card">
         <div class="code-card-head">
-          <span>极简纯文本接口（推荐，仅需 4 步）</span>
-          <button type="button" class="copy-chip" id="btnCopyShortcutEndpoint">复制地址</button>
+          <span id="serverOriginLabel">导入时填写的服务器地址</span>
+          <button type="button" class="copy-chip" id="btnCopyServerOrigin">复制地址</button>
+        </div>
+        <code id="serverOriginPreview"></code>
+      </div>
+
+      <div class="code-card">
+        <div class="code-card-head">
+          <span>快捷指令直调接口（如需手动编排）</span>
+          <button type="button" class="copy-chip" id="btnCopyShortcutEndpoint">复制接口</button>
         </div>
         <code id="shortcutEndpointPreview"></code>
       </div>
 
-      <ol class="steps-list">
-        <li>在 iPhone「快捷指令」新建指令，点击顶部设置，开启<strong>在共享表单中显示</strong>（仅勾选 URL 和文本）。</li>
-        <li>添加动作<strong>对 URL 进行编码</strong>：输入设为<code>快捷指令输入</code>。</li>
-        <li>添加动作<strong>获取 URL 内容</strong>：地址填入上方复制的接口，并把 <code>{URL}</code> 替换为上一步的<code>已编码的 URL</code>。</li>
-        <li>添加动作<strong>获取 URL 内容</strong>（下载上一步返回的直链），最后接<strong>存储到相簿</strong>（保存到「最近项目」）。</li>
-      </ol>
-
       <div class="tip-banner">
-        如果推文包含多个视频，可将接口里的 <code>format=text</code> 改为 <code>format=json</code>，取 <code>urls</code> 数组配合「重复每一项」逐个保存。
+        导入时按提示填入上方服务器地址（末尾不带 /）即可完成配置，支持多图与多视频自动批量存入相册。
       </div>
     </div>
   </dialog>
 
-  <!-- 敏感视频与引擎状态弹窗 -->
+  <!-- 敏感视频与引擎状态弹窗（仅在报错需要时按需弹出） -->
   <dialog id="cookieDialog" class="sheet-dialog">
     <div class="dialog-header">
       <h2>敏感视频与解析引擎</h2>
@@ -218,21 +224,21 @@
         </div>
       </div>
 
-      <h3 class="dialog-subhead">如何解锁敏感 / 年龄受限视频？</h3>
+      <h3 class="dialog-subhead">如何解锁极少数强年龄锁 / 锁推视频？</h3>
       <ol class="steps-list">
-        <li>在电脑浏览器登录一个 X 账号（建议使用日常小号，并在 X 隐私设置中开启显示敏感内容）。</li>
-        <li>使用浏览器扩展 <strong>Get cookies.txt LOCALLY</strong> 导出 <code>x.com</code> 的 Netscape 格式 <code>cookies.txt</code>。</li>
-        <li>将文件放到服务端对应路径（本地开发放项目根目录 <code>cookies.txt</code>；Docker 部署挂载到 <code>./data/cookies.txt</code>），<strong>无需重启服务</strong>，下次解析自动生效。</li>
+        <li>在电脑浏览器无痕窗口登录一个 X 小号（开启显示敏感内容）。</li>
+        <li>用扩展 <strong>Get cookies.txt LOCALLY</strong> 导出 <code>x.com</code> 的 Netscape 格式 <code>cookies.txt</code>，然后直接关闭无痕窗口（不要点退出登录）。</li>
+        <li>将文件放到服务端对应路径（Docker 部署挂载到 <code>./data/cookies.txt</code>），<strong>无需重启服务</strong>，下次解析自动生效。</li>
       </ol>
 
       <div class="tip-banner">
-        出于安全考虑，Cookie 仅保留在你的服务器本地，绝不向前端或任何第三方暴露。
+        Cookie 仅保留在你的服务器本地，绝不向前端或任何第三方暴露。
       </div>
     </div>
   </dialog>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="/static/app.js"></script>
+  <script src="/static/app.js?v=6"></script>
 </body>
 </html>

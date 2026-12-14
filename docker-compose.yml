@@ -1,14 +1,19 @@
 services:
   xsave:
-    build: .
+    # 已发布 Multi-platform 镜像（支持 linux/amd64 与 linux/arm64）
+    image: mikukko/xsave:latest
+    # 如需本地源码构建，取消下方注释：
+    # build: .
     container_name: xsave
     restart: unless-stopped
     ports:
       - "8765:8765"
     environment:
-      # 部署公网时强烈建议设置一个自定义密钥，留空则无需鉴权
+      # 部署公网时建议设置自定义访问密钥，留空则无需鉴权
       - API_TOKEN=
+      # 可选：填入你从苹果「快捷指令」拷贝出来的真实 iCloud 分享链接（https://www.icloud.com/shortcuts/...）
+      - SHORTCUT_URL=
       - COOKIES_FILE=/data/cookies.txt
     volumes:
-      # 将宿主机导出的 cookies.txt 挂载到 /data/cookies.txt 即可解锁敏感/受限视频
+      # 可选：将导出的 cookies.txt 放到宿主机 ./data/cookies.txt 即可解锁极少数锁推/强年龄锁视频
       - ./data:/data

@@ -2,28 +2,7 @@
   const HISTORY_KEY = "xsave_history_v1";
   const TOKEN_KEY = "xsave_api_token";
 
-  const MODE_META = {
-    video: {
-      headline: "保存 X 原画质视频",
-      subcopy: "粘贴推文链接或分享文案，自动提取最高清 MP4，优先通过多路公开接口解析。",
-      placeholder: "粘贴含视频的 x.com / twitter.com 推文链接",
-    },
-    gif: {
-      headline: "下载 X GIF 动图",
-      subcopy: "将 X 的循环视频实时转为真实 .gif 动图（同时支持保存原 MP4，20 秒内短视频亦可转 GIF）。",
-      placeholder: "粘贴含 GIF 或短视频的推文链接",
-    },
-    image: {
-      headline: "保存 X 无压缩原图",
-      subcopy: "自动提取推文中的全部无损原图（Orig），支持多图画廊预览与一键打包 ZIP 下载。",
-      placeholder: "粘贴含图片的 x.com / twitter.com 推文链接",
-    },
-  };
-
   const els = {
-    modeTabs: document.querySelectorAll(".mode-tab"),
-    modeHeadline: document.getElementById("modeHeadline"),
-    modeSubcopy: document.getElementById("modeSubcopy"),
     form: document.getElementById("parseForm"),
     urlInput: document.getElementById("urlInput"),
     btnPasteClear: document.getElementById("btnPasteClear"),
@@ -64,6 +43,11 @@
     btnShortcutModal: document.getElementById("btnShortcutModal"),
     shortcutDialog: document.getElementById("shortcutDialog"),
     cookieDialog: document.getElementById("cookieDialog"),
+    btnInstallShortcut: document.getElementById("btnInstallShortcut"),
+    installShortcutLabel: document.getElementById("installShortcutLabel"),
+    serverOriginLabel: document.getElementById("serverOriginLabel"),
+    serverOriginPreview: document.getElementById("serverOriginPreview"),
+    btnCopyServerOrigin: document.getElementById("btnCopyServerOrigin"),
     shortcutEndpointPreview: document.getElementById("shortcutEndpointPreview"),
     btnCopyShortcutEndpoint: document.getElementById("btnCopyShortcutEndpoint"),
     statusCookieText: document.getElementById("statusCookieText"),
@@ -71,9 +55,7 @@
     toast: document.getElementById("toast"),
   };
 
-  let activeMode = "video"; // video | gif | image
   let currentResult = null;
-  let currentMediaIndex = 0;
   let serverStatus = { auth_required: false, cookies_configured: false, ytdlp_version: "—", ffmpeg_available: false };
   let toastTimer = null;
 
@@ -117,36 +99,38 @@
     return engine || "";
   }
 
-  function setMode(mode, rerender = true) {
-    if (!MODE_META[mode]) return;
-    activeMode = mode;
-    els.modeTabs.forEach((btn) => {
-      const isAct = btn.dataset.mode === mode;
-      btn.classList.toggle("active", isAct);
-      btn.setAttribute("aria-selected", String(isAct));
-    });
-    const meta = MODE_META[mode];
-    els.modeHeadline.textContent = meta.headline;
-    els.modeSubcopy.textContent = meta.subcopy;
-    els.urlInput.placeholder = meta.placeholder;
-    updateShortcutPreview();
-    if (rerender && currentResult) {
-      renderResult(currentResult, false);
-    }
-  }
-
   function updatePasteButton() {
     els.btnPasteClear.textContent = els.urlInput.value.trim() ? "清空" : "粘贴";
   }
 
   function updateShortcutPreview() {
-    const origin = window.location.origin;
+    const isLoopback = ["127.0.0.1", "localhost", "::1"].includes(window.location.hostname);
+    const displayOrigin = isLoopback ? "http://你的服务器IP:8765" : window.location.origin;
     const token = getSavedToken();
     const tokenPart = token ? `&token=${encodeURIComponent(token)}` : "";
-    let extra = "";
-    if (activeMode === "gif") extra = "&media_type=gif&as_gif=1";
-    else if (activeMode === "image") extra = "&media_type=photo";
-    els.shortcutEndpointPreview.textContent = `${origin}/api/shortcut?format=text${extra}&url={URL}${tokenPart}`;
+    if (els.serverOriginLabel) {
+      els.serverOriginLabel.textContent = isLoopback
+        ? "服务器地址（示例，请替换为你的实际 IP 或域名）"
+        : "导入时填写的服务器地址（当前服务）";
+    }
+    if (els.serverOriginPreview) {
+      els.serverOriginPreview.textContent = displayOrigin;
+    }
+    els.shortcutEndpointPreview.textContent = `${displayOrigin}/api/shortcut?format=text&url={URL}${tokenPart}`;
+    if (els.btnInstallShortcut && els.installShortcutLabel) {
+      if (serverStatus.shortcut_url) {
+        els.btnInstallShortcut.href = serverStatus.shortcut_url;
+        els.btnInstallShortcut.target = "_blank";
+        els.btnInstallShortcut.rel = "noopener noreferrer";
+        els.btnInstallShortcut.removeAttribute("download");
+        els.installShortcutLabel.textContent = "在快捷指令中一键添加";
+      } else {
+        els.btnInstallShortcut.href = "/static/XSave.shortcut";
+        els.btnInstallShortcut.removeAttribute("target");
+        els.btnInstallShortcut.setAttribute("download", "XSave.shortcut");
+        els.installShortcutLabel.textContent = "下载 XSave 快捷指令";
+      }
+    }
   }
 
   async function refreshStatus() {
@@ -170,6 +154,7 @@
           els.authBar.classList.remove("hidden");
         }
       }
+      updateShortcutPreview();
     } catch {
       // 忽略网络瞬断
     }
@@ -228,7 +213,6 @@
 
   function renderMediaAt(items, index) {
     if (!items.length) return;
-    currentMediaIndex = index;
     const item = items[index];
 
     Array.from(els.mediaTabs.children).forEach((btn, idx) => {
@@ -237,7 +221,7 @@
 
     const isPhoto = item.type === "photo";
     const isGif = item.type === "gif";
-    const preferGif = (activeMode === "gif" || isGif) && Boolean(item.gif_download_url);
+    const hasGifConvert = Boolean(item.gif_download_url);
 
     if (isPhoto) {
       els.previewVideo.pause();
@@ -249,7 +233,7 @@
       els.previewImage.classList.add("hidden");
       els.previewVideo.poster = item.thumbnail_url || "";
       els.previewVideo.src = item.best_preview_url || item.best_url;
-      els.previewVideo.loop = isGif || activeMode === "gif";
+      els.previewVideo.loop = isGif;
       els.previewVideo.muted = isGif;
       els.previewVideo.autoplay = isGif;
       els.previewVideo.classList.remove("hidden");
@@ -257,26 +241,28 @@
 
     const bestFmt = (item.formats && item.formats[0]) || null;
     const badgeParts = [];
-    if (isGif) badgeParts.push("GIF");
+    if (isGif) badgeParts.push("GIF 动图");
+    else if (isPhoto) badgeParts.push("原图");
     if (bestFmt && bestFmt.resolution) badgeParts.push(bestFmt.resolution);
     const dur = formatDuration(item.duration);
     if (dur && !isGif) badgeParts.push(dur);
     els.viewerBadge.textContent = badgeParts.join("  ") || (isPhoto ? "原图" : "MP4");
     els.viewerBadge.classList.toggle("hidden", !els.viewerBadge.textContent);
 
-    // 主按钮 + 次级按钮逻辑
+    // 按媒体真实类型自动呈现最佳主动作
     els.btnSecondaryAction.classList.add("hidden");
     if (isPhoto) {
       els.btnBestDownload.href = item.best_download_url || item.best_url;
-      els.bestDownloadLabel.textContent = "保存无压缩原图";
+      const bestSize = bestFmt ? formatFileSize(bestFmt.file_size) : "";
+      els.bestDownloadLabel.textContent = bestSize ? `保存无压缩原图 (${bestSize})` : "保存无压缩原图";
       els.formatsHeading.textContent = "图片尺寸";
-    } else if (preferGif) {
+    } else if (isGif && hasGifConvert) {
       els.btnBestDownload.href = item.gif_download_url;
       els.bestDownloadLabel.textContent = "保存真实 GIF 动图";
       els.btnSecondaryAction.href = item.best_download_url || item.best_url;
       els.btnSecondaryAction.textContent = "保存原 MP4";
       els.btnSecondaryAction.classList.remove("hidden");
-      els.formatsHeading.textContent = "原始 MP4 清晰度";
+      els.formatsHeading.textContent = "更多格式";
     } else {
       els.btnBestDownload.href = item.best_download_url || item.best_url;
       const qLabel = bestFmt ? bestFmt.quality_label : "MP4";
@@ -284,7 +270,7 @@
       els.bestDownloadLabel.textContent = bestSize
         ? `保存最高清 (${qLabel} · ${bestSize})`
         : `保存最高清 (${qLabel})`;
-      if (item.gif_download_url) {
+      if (hasGifConvert) {
         els.btnSecondaryAction.href = item.gif_download_url;
         els.btnSecondaryAction.textContent = "转存 GIF";
         els.btnSecondaryAction.classList.remove("hidden");
@@ -293,8 +279,22 @@
     }
     els.btnCopyBestUrl.dataset.url = item.best_url || "";
 
-    // 清晰度 / 尺寸列表
+    // 清晰度 / 格式列表
     els.formatsList.innerHTML = "";
+    if (isGif && hasGifConvert) {
+      const gifLi = document.createElement("li");
+      gifLi.className = "format-row";
+      const resStr = item.width && item.height ? `${item.width}×${item.height}` : "原始尺寸";
+      gifLi.innerHTML = `
+        <div class="format-info">
+          <div class="format-title">标准 GIF 动图 <span class="best-pill">推荐</span></div>
+          <div class="format-sub">${resStr} / 18fps / 真实 .gif 文件</div>
+        </div>
+        <a class="row-download-btn" href="${item.gif_download_url}" download>下载</a>
+      `;
+      els.formatsList.appendChild(gifLi);
+    }
+
     (item.formats || []).forEach((fmt) => {
       const li = document.createElement("li");
       li.className = "format-row";
@@ -304,11 +304,11 @@
 
       const title = document.createElement("div");
       title.className = "format-title";
-      title.textContent = fmt.quality_label || "MP4";
-      if (fmt.is_best) {
+      title.textContent = isGif ? "X 原始循环视频" : fmt.quality_label || "MP4";
+      if (fmt.is_best && !isGif) {
         const pill = document.createElement("span");
         pill.className = "best-pill";
-        pill.textContent = isPhoto ? "最高清" : "最高清";
+        pill.textContent = "最高清";
         title.appendChild(pill);
       }
 
@@ -342,7 +342,7 @@
     });
   }
 
-  function renderResult(data, scroll = true) {
+  function renderResult(data) {
     currentResult = data;
     els.resultStage.classList.remove("hidden");
 
@@ -350,37 +350,30 @@
     const photos = allMedia.filter((m) => m.type === "photo");
     const nonPhotos = allMedia.filter((m) => m.type !== "photo");
 
-    // 多图推文（全是图片，或在「高清图片」模式下有 >=2 张图片）→ 展示画廊 + 一键 ZIP
-    if (photos.length > 1 && (nonPhotos.length === 0 || activeMode === "image")) {
+    // 纯多图推文自动使用画廊视图 + 一键 ZIP 打包
+    if (photos.length > 1 && nonPhotos.length === 0) {
       renderPhotoGallery(photos, data.photos_zip_url);
     } else {
       els.galleryStage.classList.add("hidden");
       els.singleStage.classList.remove("hidden");
 
-      const displayItems =
-        activeMode === "image" && photos.length
-          ? photos
-          : activeMode === "gif" && nonPhotos.length
-            ? nonPhotos
-            : allMedia;
-
       els.mediaTabs.innerHTML = "";
-      if (displayItems.length > 1) {
+      if (allMedia.length > 1) {
         els.mediaTabs.classList.remove("hidden");
-        displayItems.forEach((m, idx) => {
+        allMedia.forEach((m, idx) => {
           const btn = document.createElement("button");
           btn.type = "button";
           btn.className = "media-tab";
           const typeLabel = m.type === "photo" ? "图片" : m.type === "gif" ? "GIF" : "视频";
           btn.textContent = `${typeLabel} ${idx + 1}`;
-          btn.addEventListener("click", () => renderMediaAt(displayItems, idx));
+          btn.addEventListener("click", () => renderMediaAt(allMedia, idx));
           els.mediaTabs.appendChild(btn);
         });
       } else {
         els.mediaTabs.classList.add("hidden");
       }
 
-      renderMediaAt(displayItems, 0);
+      renderMediaAt(allMedia, 0);
     }
 
     // 推文元数据
@@ -395,9 +388,7 @@
     els.engineTag.textContent = engineDisplayName(data.engine, data.used_cookies);
     els.tweetText.textContent = data.text || data.tweet_url;
 
-    if (scroll) {
-      els.resultStage.scrollIntoView({ behavior: "smooth", block: "nearest" });
-    }
+    els.resultStage.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
 
   function loadHistory() {
@@ -415,10 +406,10 @@
     const typeTag =
       first.type === "photo"
         ? count > 1
-          ? `${count} 张图片`
-          : "图片"
+          ? `${count} 张原图`
+          : "原图"
         : first.type === "gif"
-          ? "GIF"
+          ? "GIF 动图"
           : bestFmt.resolution || bestFmt.quality_label || "MP4";
     const item = {
       tweet_id: data.tweet_id,
@@ -463,7 +454,7 @@
   async function runParse(rawUrl) {
     const input = (rawUrl || els.urlInput.value || "").trim();
     if (!input) {
-      showError("请先粘贴一条 X / Twitter 推文链接");
+      showError("请先粘贴一条 x.com 推文链接");
       return;
     }
 
@@ -502,12 +493,6 @@
     }
   }
 
-  // 模式切换
-  els.modeTabs.forEach((btn) => {
-    btn.addEventListener("click", () => setMode(btn.dataset.mode));
-  });
-
-  // 表单提交
   els.form.addEventListener("submit", (e) => {
     e.preventDefault();
     runParse();
@@ -576,6 +561,17 @@
     els.cookieDialog.showModal();
   });
 
+  if (els.btnCopyServerOrigin) {
+    els.btnCopyServerOrigin.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(els.serverOriginPreview.textContent);
+        showToast("已复制服务器地址");
+      } catch {
+        showToast("复制失败");
+      }
+    });
+  }
+
   els.btnCopyShortcutEndpoint.addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(els.shortcutEndpointPreview.textContent);
@@ -597,11 +593,7 @@
     });
   });
 
-  // 支持 URL 参数自动解析：/?url=https://x.com/...&mode=gif|image
-  const sp = new URLSearchParams(window.location.search);
-  const queryMode = sp.get("mode");
-  if (queryMode && MODE_META[queryMode]) setMode(queryMode, false);
-  const queryUrl = sp.get("url");
+  const queryUrl = new URLSearchParams(window.location.search).get("url");
   if (queryUrl) {
     els.urlInput.value = queryUrl;
     updatePasteButton();

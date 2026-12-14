@@ -1,0 +1,36 @@
+networks:
+  1panel-network:
+    external: true
+
+services:
+  xsave:
+    image: mikukko/xsave:latest
+    container_name: ${CONTAINER_NAME:-xsave}
+    restart: unless-stopped
+    labels:
+      createdBy: Apps
+    deploy:
+      resources:
+        limits:
+          cpus: "${CPUS:-1}"
+          memory: ${MEMORY_LIMIT:-1024M}
+    environment:
+      - TZ=${TIME_ZONE:-Asia/Shanghai}
+      - PORT=8765
+      - API_TOKEN=${API_TOKEN:-}
+      - SHORTCUT_URL=${SHORTCUT_URL:-}
+      - COOKIES_FILE=/data/cookies.txt
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - python3 -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/api/status', timeout=3)" || exit 1
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - 1panel-network
+    ports:
+      - "${HOST_IP:-0.0.0.0}:${PANEL_APP_PORT_HTTP:-8765}:8765"
+    volumes:
+      - ./data:/data

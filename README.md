@@ -22,11 +22,20 @@
 
 ---
 
-## 服务器部署（Docker Compose）
+## 服务器部署（Docker Compose，支持 amd64 / arm64 多架构）
 
 ```bash
-# 可先编辑 docker-compose.yml 设置 API_TOKEN
-docker compose up -d --build
+# 直接拉取多平台镜像启动（支持 x86_64 与 ARM64 服务器）
+docker compose pull && docker compose up -d
+```
+
+如需自行构建多平台镜像并推送到 Docker Hub：
+
+```bash
+docker buildx build --builder multiarch \
+  --platform linux/amd64,linux/arm64 \
+  -t mikukko/xsave:latest \
+  --push .
 ```
 
 建议使用 Nginx / Caddy / Cloudflare Tunnel 为服务配置 HTTPS（iOS PWA 与快捷指令在公网下推荐走 HTTPS）。
