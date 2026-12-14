@@ -1,6 +1,9 @@
 (() => {
   const HISTORY_KEY = "xsave_history_v1";
   const THEME_KEY = "xsave_theme";
+  const MAX_HISTORY = 100;
+  const HISTORY_COLLAPSED_COUNT = 6;
+  const HISTORY_PAGE_SIZE = 12;
 
   const els = {
     btnThemeToggle: document.getElementById("btnThemeToggle"),
@@ -36,7 +39,9 @@
     engineTag: document.getElementById("engineTag"),
     tweetText: document.getElementById("tweetText"),
     historySection: document.getElementById("historySection"),
+    historyCount: document.getElementById("historyCount"),
     historyList: document.getElementById("historyList"),
+    historyFooter: document.getElementById("historyFooter"),
     btnClearHistory: document.getElementById("btnClearHistory"),
     cookieDialog: document.getElementById("cookieDialog"),
     statusCookieText: document.getElementById("statusCookieText"),
@@ -45,14 +50,25 @@
   };
 
   let currentResult = null;
+  let historyExpanded = false;
+  let historyPage = 1;
   let serverStatus = { cookies_configured: false, ytdlp_version: "—", ffmpeg_available: false };
   let toastTimer = null;
 
-  // 主题初始化与手动切换
+  // 主题初始化与手动切换（同步更新 iOS PWA 状态栏 theme-color）
+  function syncThemeColor(theme) {
+    const color = theme === "dark" ? "#080c14" : "#edf2fb";
+    document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
+      meta.removeAttribute("media");
+      meta.setAttribute("content", color);
+    });
+  }
+
   function initTheme() {
     const saved = localStorage.getItem(THEME_KEY);
     if (saved === "light" || saved === "dark") {
       document.documentElement.setAttribute("data-theme", saved);
+      syncThemeColor(saved);
     }
   }
 
@@ -63,6 +79,7 @@
     const next = isDarkNow ? "light" : "dark";
     document.documentElement.setAttribute("data-theme", next);
     localStorage.setItem(THEME_KEY, next);
+    syncThemeColor(next);
   }
 
   function showToast(msg) {
@@ -132,6 +149,26 @@
 
   function clearError() {
     els.errorBox.classList.add("hidden");
+  }
+
+  function resetResult() {
+    currentResult = null;
+    clearError();
+    els.previewVideo.pause();
+    els.previewVideo.removeAttribute("src");
+    els.previewVideo.removeAttribute("poster");
+    els.previewVideo.load();
+    els.previewImage.removeAttribute("src");
+    els.formatsList.innerHTML = "";
+    els.photoGrid.innerHTML = "";
+    els.mediaTabs.innerHTML = "";
+    els.resultStage.classList.add("hidden");
+    if (els.featureGrid) els.featureGrid.classList.remove("hidden");
+  }
+
+  function extractTweetIdFromText(text) {
+    const m = String(text || "").match(/status(?:es)?\/(\d+)/i);
+    return m ? m[1] : "";
   }
 
   function renderPhotoGallery(photos, zipUrl) {
@@ -383,15 +420,39 @@
     };
     const list = loadHistory().filter((x) => x.tweet_id !== item.tweet_id);
     list.unshift(item);
-    localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, 8)));
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, MAX_HISTORY)));
+    historyPage = 1;
     renderHistory();
   }
 
   function renderHistory() {
-    const list = loadHistory();
-    els.historySection.classList.toggle("hidden", !list.length);
+    const list = loadHistory().slice(0, MAX_HISTORY);
+    const total = list.length;
+    els.historySection.classList.toggle("hidden", !total);
+    if (els.historyCount) {
+      els.historyCount.textContent = total ? `${total} / ${MAX_HISTORY}` : "";
+    }
     els.historyList.innerHTML = "";
-    list.forEach((item) => {
+    if (!total) {
+      if (els.historyFooter) {
+        els.historyFooter.innerHTML = "";
+        els.historyFooter.classList.add("hidden");
+      }
+      return;
+    }
+
+    const totalPages = Math.max(1, Math.ceil(total / HISTORY_PAGE_SIZE));
+    if (historyPage > totalPages) historyPage = totalPages;
+
+    let visibleItems;
+    if (!historyExpanded) {
+      visibleItems = list.slice(0, HISTORY_COLLAPSED_COUNT);
+    } else {
+      const start = (historyPage - 1) * HISTORY_PAGE_SIZE;
+      visibleItems = list.slice(start, start + HISTORY_PAGE_SIZE);
+    }
+
+    visibleItems.forEach((item) => {
       const li = document.createElement("li");
       li.className = "history-item";
       li.innerHTML = `
@@ -410,16 +471,86 @@
       });
       els.historyList.appendChild(li);
     });
+
+    // 折叠与分页控制栏
+    if (!els.historyFooter) return;
+    els.historyFooter.innerHTML = "";
+    if (total <= HISTORY_COLLAPSED_COUNT) {
+      historyExpanded = false;
+      els.historyFooter.classList.add("hidden");
+      return;
+    }
+
+    els.historyFooter.classList.remove("hidden");
+    if (!historyExpanded) {
+      const expandBtn = document.createElement("button");
+      expandBtn.type = "button";
+      expandBtn.className = "pager-btn";
+      expandBtn.textContent = `展开更多历史（共 ${total} 条）`;
+      expandBtn.addEventListener("click", () => {
+        historyExpanded = true;
+        historyPage = 1;
+        renderHistory();
+      });
+      els.historyFooter.appendChild(expandBtn);
+      return;
+    }
+
+    if (totalPages > 1) {
+      const prevBtn = document.createElement("button");
+      prevBtn.type = "button";
+      prevBtn.className = "pager-btn";
+      prevBtn.textContent = "上一页";
+      prevBtn.disabled = historyPage <= 1;
+      prevBtn.addEventListener("click", () => {
+        if (historyPage > 1) {
+          historyPage -= 1;
+          renderHistory();
+        }
+      });
+
+      const info = document.createElement("span");
+      info.className = "pager-info";
+      info.textContent = `第 ${historyPage} / ${totalPages} 页`;
+
+      const nextBtn = document.createElement("button");
+      nextBtn.type = "button";
+      nextBtn.className = "pager-btn";
+      nextBtn.textContent = "下一页";
+      nextBtn.disabled = historyPage >= totalPages;
+      nextBtn.addEventListener("click", () => {
+        if (historyPage < totalPages) {
+          historyPage += 1;
+          renderHistory();
+        }
+      });
+
+      els.historyFooter.appendChild(prevBtn);
+      els.historyFooter.appendChild(info);
+      els.historyFooter.appendChild(nextBtn);
+    }
+
+    const collapseBtn = document.createElement("button");
+    collapseBtn.type = "button";
+    collapseBtn.className = "pager-btn";
+    collapseBtn.textContent = "收起";
+    collapseBtn.addEventListener("click", () => {
+      historyExpanded = false;
+      historyPage = 1;
+      renderHistory();
+    });
+    els.historyFooter.appendChild(collapseBtn);
   }
 
   async function runParse(rawUrl) {
     const input = (rawUrl || els.urlInput.value || "").trim();
     if (!input) {
+      resetResult();
       showError("请先粘贴一条 x.com 推文链接");
       return;
     }
 
-    clearError();
+    resetResult();
     els.btnSubmit.disabled = true;
     els.btnSubmit.classList.add("loading");
 
@@ -454,12 +585,28 @@
     runParse();
   });
 
-  els.urlInput.addEventListener("input", updatePasteButton);
+  els.urlInput.addEventListener("input", () => {
+    updatePasteButton();
+    const val = els.urlInput.value.trim();
+    if (!val) {
+      // 输入框删空时自动清掉当前解析结果（保留最近解析历史）
+      resetResult();
+      return;
+    }
+    if (currentResult) {
+      const typedId = extractTweetIdFromText(val);
+      // 输入或粘贴了另一条链接时，先收起旧结果避免和未解析的新链接混淆
+      if (!typedId || typedId !== currentResult.tweet_id) {
+        resetResult();
+      }
+    }
+  });
 
   els.btnPasteClear.addEventListener("click", async () => {
     if (els.urlInput.value.trim()) {
       els.urlInput.value = "";
       updatePasteButton();
+      resetResult();
       els.urlInput.focus();
       return;
     }
@@ -491,6 +638,8 @@
 
   els.btnClearHistory.addEventListener("click", () => {
     localStorage.removeItem(HISTORY_KEY);
+    historyExpanded = false;
+    historyPage = 1;
     renderHistory();
     showToast("已清空解析历史");
   });
