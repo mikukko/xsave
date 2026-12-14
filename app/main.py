@@ -12,11 +12,11 @@ from urllib.parse import quote, urlencode, urlparse
 
 import httpx
 import yt_dlp
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
-from .config import ALLOWED_MEDIA_HOSTS, API_TOKEN, COOKIES_FILE, REQUEST_TIMEOUT, STATIC_DIR
+from .config import ALLOWED_MEDIA_HOSTS, COOKIES_FILE, REQUEST_TIMEOUT, STATIC_DIR
 from .parser import DEFAULT_HEADERS, ParseError, has_cookies_file, parse_tweet
 
 app = FastAPI(title="XSave — 自建 X 视频 / GIF / 图片解析与下载服务", version="1.2.0")
@@ -24,17 +24,6 @@ app = FastAPI(title="XSave — 自建 X 视频 / GIF / 图片解析与下载服�
 FFMPEG_BIN = shutil.which("ffmpeg")
 MAX_GIF_INPUT_BYTES = 25 * 1024 * 1024  # 25MB 上限，避免超长视频转 GIF 耗尽内存
 MAX_ZIP_ITEMS = 12
-
-
-def verify_api_token(
-    token: str | None = Query(default=None),
-    x_api_key: str | None = Header(default=None),
-) -> None:
-    if not API_TOKEN:
-        return
-    provided = (x_api_key or token or "").strip()
-    if provided != API_TOKEN:
-        raise HTTPException(status_code=401, detail="API 密钥无效或缺失")
 
 
 def _is_allowed_media_url(url: str) -> bool:
@@ -48,39 +37,30 @@ def _is_allowed_media_url(url: str) -> bool:
     return host in ALLOWED_MEDIA_HOSTS or any(host.endswith(f".{h}") for h in ALLOWED_MEDIA_HOSTS)
 
 
+def _public_base_url(request: Request) -> str:
+    """兼容 Nginx / 1Panel OpenResty 反向代理，自动识别 X-Forwarded-Proto 与 X-Forwarded-Host。"""
+    proto = (request.headers.get("x-forwarded-proto") or request.url.scheme or "http").split(",")[0].strip()
+    host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc).split(",")[0].strip()
+    return f"{proto}://{host}".rstrip("/")
+
+
 def _build_download_url(request: Request, media_url: str, filename: str, inline: bool = False) -> str:
     params: dict[str, str] = {"url": media_url, "filename": filename}
     if inline:
         params["inline"] = "1"
-    if API_TOKEN:
-        # 快捷指令或已鉴权页面可沿用当前请求携带的 token
-        req_token = request.headers.get("x-api-key") or request.query_params.get("token")
-        if req_token:
-            params["token"] = req_token
-    base = str(request.base_url).rstrip("/")
-    return f"{base}/api/download?{urlencode(params)}"
+    return f"{_public_base_url(request)}/api/download?{urlencode(params)}"
 
 
 def _build_gif_url(request: Request, media_url: str, filename: str) -> str:
     params: dict[str, str] = {"url": media_url, "filename": filename}
-    if API_TOKEN:
-        req_token = request.headers.get("x-api-key") or request.query_params.get("token")
-        if req_token:
-            params["token"] = req_token
-    base = str(request.base_url).rstrip("/")
-    return f"{base}/api/gif?{urlencode(params)}"
+    return f"{_public_base_url(request)}/api/gif?{urlencode(params)}"
 
 
 def _build_zip_url(request: Request, urls: list[str], filename: str) -> str:
     params: list[tuple[str, str]] = [("filename", filename)]
     for u in urls[:MAX_ZIP_ITEMS]:
         params.append(("url", u))
-    if API_TOKEN:
-        req_token = request.headers.get("x-api-key") or request.query_params.get("token")
-        if req_token:
-            params.append(("token", req_token))
-    base = str(request.base_url).rstrip("/")
-    return f"{base}/api/download-zip?{urlencode(params)}"
+    return f"{_public_base_url(request)}/api/download-zip?{urlencode(params)}"
 
 
 def _safe_filename(name: str) -> str:
@@ -122,7 +102,6 @@ def _attach_proxy_urls(request: Request, data: dict[str, Any]) -> dict[str, Any]
 async def api_status() -> dict[str, Any]:
     return {
         "ok": True,
-        "auth_required": bool(API_TOKEN),
         "cookies_configured": has_cookies_file(),
         "cookies_path": COOKIES_FILE.name,
         "ytdlp_version": yt_dlp.version.__version__,
@@ -130,7 +109,7 @@ async def api_status() -> dict[str, Any]:
     }
 
 
-@app.get("/api/parse", dependencies=[Depends(verify_api_token)])
+@app.get("/api/parse")
 async def api_parse(
     request: Request,
     url: str = Query(..., description="X / Twitter 推文链接或包含链接的文本"),
@@ -152,14 +131,14 @@ async def api_parse(
     return JSONResponse({"ok": True, "data": payload})
 
 
-@app.get("/api/shortcut", dependencies=[Depends(verify_api_token)])
+@app.get("/api/shortcut")
 async def api_shortcut(
     request: Request,
     url: str = Query(..., description="X / Twitter 推文链接"),
     engine: str = Query(default="auto"),
     media_type: str = Query(default="all", description="all | video | gif | photo"),
     format: str = Query(default="json", description="json 或 text（纯文本返回直链）"),
-    proxy: int = Query(default=0, description="1 表示返回本服务器代理下载地址，0 表示返回原始 CDN 直链"),
+    proxy: int = Query(default=1, description="1 表示经本服务器稳定代理下载（默认，防 403 且免手机翻墙），0 表示返回原始 CDN 直链"),
     as_gif: str = Query(default="auto", description="auto（GIF推文自动转真.gif）| 1（短视频也强制转.gif）| 0（保持原MP4）"),
 ) -> Any:
     """专为 iOS 快捷指令设计的极简接口（支持视频 / 真实 GIF 动图 / 图片，跳过体积探测以实现最快响应）。"""
@@ -224,7 +203,7 @@ async def api_shortcut(
     )
 
 
-@app.get("/api/gif", dependencies=[Depends(verify_api_token)])
+@app.get("/api/gif")
 async def api_gif(
     url: str = Query(..., description="来自 video.twimg.com 的 GIF/短视频 MP4 直链"),
     filename: str = Query(default="x_animation.gif"),
@@ -295,7 +274,7 @@ async def api_gif(
     )
 
 
-@app.get("/api/download-zip", dependencies=[Depends(verify_api_token)])
+@app.get("/api/download-zip")
 async def api_download_zip(
     url: list[str] = Query(..., description="多条来自 twimg.com 的图片或媒体链接"),
     filename: str = Query(default="x_images.zip"),
@@ -339,7 +318,7 @@ async def api_download_zip(
     )
 
 
-@app.get("/api/download", dependencies=[Depends(verify_api_token)])
+@app.get("/api/download")
 async def api_download(
     request: Request,
     url: str = Query(..., description="允许白名单内的 Twimg 媒体直链"),

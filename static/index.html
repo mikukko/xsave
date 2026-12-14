@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#F5F6F8" media="(prefers-color-scheme: light)" />
-  <meta name="theme-color" content="#0F1115" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#eef3fb" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0b0f19" media="(prefers-color-scheme: dark)" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="XSave" />
@@ -12,24 +12,72 @@
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="/static/icons/icon.svg" />
   <link rel="apple-touch-icon" href="/static/icons/icon-192.png" />
-  <link rel="stylesheet" href="/static/app.css?v=7" />
+  <link rel="stylesheet" href="/static/app.css?v=11" />
 </head>
 <body>
+  <!-- 柔和极光与细腻点阵氛围背景 -->
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="ambient-orb orb-1"></div>
+    <div class="ambient-orb orb-2"></div>
+    <div class="ambient-orb orb-3"></div>
+    <div class="ambient-grid"></div>
+  </div>
+
   <div class="shell">
     <header class="topbar">
       <div class="brand">
-        <img class="brand-mark" src="/static/icons/icon.svg" alt="" width="28" height="28" />
-        <span class="brand-name">XSave</span>
+        <div class="brand-icon-wrap">
+          <img class="brand-mark" src="/static/icons/icon.svg" alt="" width="32" height="32" />
+        </div>
+        <div class="brand-copy">
+          <span class="brand-name">XSave</span>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <a
+          class="icon-circle-btn"
+          href="https://github.com/mikukko/xsave"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="GitHub 项目主页"
+          title="GitHub · mikukko/xsave"
+        >
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"/>
+          </svg>
+        </a>
+        <button type="button" class="icon-circle-btn theme-toggle" id="btnThemeToggle" aria-label="切换浅色或深色主题" title="切换浅色 / 深色主题">
+          <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+          </svg>
+          <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+          </svg>
+        </button>
       </div>
     </header>
 
     <main class="main">
-      <section class="capture-section" aria-label="输入推文链接">
-        <h1 class="headline">保存 X 视频、动图与原图</h1>
-        <p class="subcopy">粘贴任意推文链接或分享文案，自动识别视频、GIF 动图或图片并提取最高清版本。</p>
+      <!-- 主输入工作台 -->
+      <section class="hero-card" aria-label="输入推文链接">
+        <div class="hero-header">
+          <div class="hero-intro">
+            <h1 class="headline">保存 X 视频、动图与原图</h1>
+            <p class="subcopy">粘贴推文链接或整段分享文案，自动识别媒体类型并提取最高画质版本。</p>
+          </div>
+          <div class="capability-pills" aria-hidden="true">
+            <span class="cap-pill"><i class="cap-dot dot-video"></i>最高清 MP4</span>
+            <span class="cap-pill"><i class="cap-dot dot-gif"></i>真实 GIF 动图</span>
+            <span class="cap-pill"><i class="cap-dot dot-img"></i>无压缩原图</span>
+          </div>
+        </div>
 
         <form id="parseForm" class="input-bar" autocomplete="off">
           <div class="input-wrap">
+            <svg class="input-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+              <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+            </svg>
             <input
               id="urlInput"
               type="text"
@@ -53,12 +101,7 @@
             <span class="switch-track" aria-hidden="true"></span>
             <span class="switch-text">强制使用 yt-dlp</span>
           </label>
-          <button type="button" id="btnAuthTrigger" class="link-btn hidden">设置访问密钥</button>
-        </div>
-
-        <div id="authBar" class="auth-bar hidden">
-          <input id="tokenInput" type="password" placeholder="输入服务端 API_TOKEN" aria-label="API 密钥" />
-          <button type="button" id="btnSaveToken" class="secondary-btn">保存密钥</button>
+          <span class="desktop-hint">支持直接粘贴整段分享文案与 t.co 短链，按 Enter 快速解析</span>
         </div>
 
         <div id="errorBox" class="feedback-box hidden" role="alert">
@@ -70,12 +113,47 @@
         </div>
       </section>
 
-      <!-- 解析结果舞台 -->
+      <!-- 桌面端未解析时的三列能力概览（解析出结果后自动隐藏，避免大屏空荡） -->
+      <section id="featureGrid" class="feature-grid" aria-label="支持能力概览">
+        <article class="feature-card">
+          <div class="feature-icon icon-video" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="6 4 20 12 6 20 6 4"/>
+            </svg>
+          </div>
+          <h3>最高清原画视频</h3>
+          <p>自动筛选最高码率 H.264 MP4，附带精确文件体积与全部清晰度列表，手机与电脑一键直存。</p>
+        </article>
+        <article class="feature-card">
+          <div class="feature-icon icon-gif" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="4" width="20" height="16" rx="3"/><path d="M8 10H6v4h2v-2H7M12 10v4M18 10h-3v4m0-2h2.5"/>
+            </svg>
+          </div>
+          <h3>真实 GIF 动图转换</h3>
+          <p>自动识别 X 的循环视频并实时生成高质量调色板 `.gif` 文件，可直接保存为相册动图或表情包。</p>
+        </article>
+        <article class="feature-card">
+          <div class="feature-icon icon-img" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>
+            </svg>
+          </div>
+          <h3>无损原图与多图打包</h3>
+          <p>自动拉取 `orig` 无压缩原图；多图推文以画廊平铺预览，并支持一键打包全部原图为 ZIP。</p>
+        </article>
+      </section>
+
+      <!-- 解析结果舞台（桌面端自动左右双栏，移动端竖向堆叠） -->
       <section id="resultStage" class="result-stage hidden" aria-live="polite">
         <!-- 多图画廊模式（推文全为多张图片时自动启用） -->
         <div id="galleryStage" class="gallery-stage hidden">
-          <div class="gallery-toolbar">
-            <a id="btnZipDownload" class="best-download-btn" href="#" download>
+          <div class="gallery-header">
+            <div>
+              <h2>高清图集</h2>
+              <span class="hint-text">每张均可单独保存原图，或一键打包下载</span>
+            </div>
+            <a id="btnZipDownload" class="best-download-btn gallery-zip-btn" href="#" download>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M12 3v13"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/>
               </svg>
@@ -85,53 +163,57 @@
           <div id="photoGrid" class="photo-grid"></div>
         </div>
 
-        <!-- 单媒体 / 混合媒体检视模式（自动按视频 / GIF / 单图渲染） -->
-        <div id="singleStage">
-          <div id="mediaTabs" class="media-tabs hidden" role="tablist"></div>
+        <!-- 单媒体 / 混合媒体双栏检视模式 -->
+        <div id="singleStage" class="single-stage">
+          <div class="stage-visual-col">
+            <div id="mediaTabs" class="media-tabs hidden" role="tablist"></div>
 
-          <div class="viewer-frame">
-            <video
-              id="previewVideo"
-              class="media-player hidden"
-              controls
-              playsinline
-              preload="metadata"
-            ></video>
-            <img id="previewImage" class="media-player hidden" alt="推文媒体预览" />
-            <div class="viewer-badge" id="viewerBadge"></div>
+            <div class="viewer-frame">
+              <video
+                id="previewVideo"
+                class="media-player hidden"
+                controls
+                playsinline
+                preload="metadata"
+              ></video>
+              <img id="previewImage" class="media-player hidden" alt="推文媒体预览" />
+              <div class="viewer-badge" id="viewerBadge"></div>
+            </div>
           </div>
 
-          <div class="primary-actions">
-            <a id="btnBestDownload" class="best-download-btn" href="#" download>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M12 3v13"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/>
-              </svg>
-              <span id="bestDownloadLabel">保存最高清</span>
-            </a>
-            <div class="secondary-actions">
-              <a id="btnSecondaryAction" class="icon-action-btn hidden" href="#" download>
-                <span>保存原 MP4</span>
-              </a>
-              <button type="button" id="btnCopyBestUrl" class="icon-action-btn" title="复制媒体直链">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+          <div class="stage-control-col">
+            <div class="primary-actions">
+              <a id="btnBestDownload" class="best-download-btn" href="#" download>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 3v13"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/>
                 </svg>
-                <span>复制直链</span>
-              </button>
+                <span id="bestDownloadLabel">保存最高清</span>
+              </a>
+              <div class="secondary-actions">
+                <a id="btnSecondaryAction" class="icon-action-btn hidden" href="#" download>
+                  <span>保存原 MP4</span>
+                </a>
+                <button type="button" id="btnCopyBestUrl" class="icon-action-btn" title="复制媒体直链">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                  </svg>
+                  <span>复制直链</span>
+                </button>
+              </div>
             </div>
-          </div>
 
-          <div class="formats-section">
-            <div class="section-head">
-              <h2 id="formatsHeading">可选清晰度</h2>
-              <span class="hint-text">Safari 点击后保存至“文件”</span>
+            <div class="formats-section">
+              <div class="section-head">
+                <h2 id="formatsHeading">可选清晰度</h2>
+                <span class="hint-text">Safari 点击后保存至“文件”</span>
+              </div>
+              <ul id="formatsList" class="formats-list"></ul>
             </div>
-            <ul id="formatsList" class="formats-list"></ul>
           </div>
         </div>
 
         <footer class="tweet-meta">
-          <img id="authorAvatar" class="author-avatar hidden" alt="" width="36" height="36" />
+          <img id="authorAvatar" class="author-avatar hidden" alt="" width="38" height="38" />
           <div class="meta-text">
             <div class="author-line">
               <span id="authorName" class="author-name"></span>
@@ -143,11 +225,11 @@
         </footer>
       </section>
 
-      <!-- 最近解析历史 -->
+      <!-- 最近解析历史（桌面端多列封面网格，移动端列表） -->
       <section id="historySection" class="history-section hidden" aria-label="最近解析">
-        <div class="section-head">
+        <div class="section-head history-head">
           <h2>最近解析</h2>
-          <button type="button" id="btnClearHistory" class="link-btn">清空</button>
+          <button type="button" id="btnClearHistory" class="link-btn">清空记录</button>
         </div>
         <ul id="historyList" class="history-list"></ul>
       </section>
@@ -180,7 +262,7 @@
       <ol class="steps-list">
         <li>在电脑浏览器无痕窗口登录一个 X 小号（开启显示敏感内容）。</li>
         <li>用扩展 <strong>Get cookies.txt LOCALLY</strong> 导出 <code>x.com</code> 的 Netscape 格式 <code>cookies.txt</code>，然后直接关闭无痕窗口（不要点退出登录）。</li>
-        <li>将文件放到服务端对应路径（Docker 部署挂载到 <code>./data/cookies.txt</code>），<strong>无需重启服务</strong>，下次解析自动生效。</li>
+        <li>将文件放到服务端挂载路径（如 <code>./data/cookies.txt</code>），<strong>无需重启服务</strong>，下次解析自动生效。</li>
       </ol>
 
       <div class="tip-banner">
@@ -191,6 +273,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="/static/app.js?v=7"></script>
+  <script src="/static/app.js?v=11"></script>
 </body>
 </html>

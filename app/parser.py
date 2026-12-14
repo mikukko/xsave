@@ -301,8 +301,8 @@ async def _parse_via_syndication(tweet_id: str, tweet_url: str) -> ParseResult |
                         type="gif" if mtype == "animated_gif" else "video",
                         thumbnail_url=md.get("media_url_https", ""),
                         duration=round((vinfo.get("duration_millis") or 0) / 1000, 2),
-                        width=int(orig.get("width") or formats[0].width),
-                        height=int(orig.get("height") or formats[0].height),
+                        width=formats[0].width or int(orig.get("width") or 0),
+                        height=formats[0].height or int(orig.get("height") or 0),
                         best_url=formats[0].url,
                         formats=formats,
                     )
@@ -441,8 +441,8 @@ async def _parse_via_fxtwitter(tweet_id: str, tweet_url: str) -> ParseResult | N
                         type=mtype,
                         thumbnail_url=m.get("thumbnail_url", ""),
                         duration=round(float(m.get("duration") or 0), 2),
-                        width=int(m.get("width") or formats[0].width),
-                        height=int(m.get("height") or formats[0].height),
+                        width=formats[0].width or int(m.get("width") or 0),
+                        height=formats[0].height or int(m.get("height") or 0),
                         best_url=formats[0].url,
                         formats=formats,
                     )
@@ -625,14 +625,15 @@ async def _parse_via_ytdlp(tweet_id: str, tweet_url: str) -> tuple[ParseResult |
                 )
         formats = _normalize_formats(raw_formats)
         if formats:
+            is_gif = any("/tweet_video/" in f.url for f in formats)
             media_items.append(
                 MediaItem(
                     id=str(entry.get("id") or f"{tweet_id}_{idx}"),
-                    type="video",
+                    type="gif" if is_gif else "video",
                     thumbnail_url=entry.get("thumbnail") or "",
                     duration=round(float(entry.get("duration") or 0), 2),
-                    width=int(entry.get("width") or formats[0].width),
-                    height=int(entry.get("height") or formats[0].height),
+                    width=formats[0].width or int(entry.get("width") or 0),
+                    height=formats[0].height or int(entry.get("height") or 0),
                     best_url=formats[0].url,
                     formats=formats,
                 )
@@ -737,8 +738,14 @@ async def parse_tweet(raw_input: str, engine: str = "auto", probe_size: bool = T
         res, err = await _parse_via_ytdlp(tweet_id, tweet_url)
         if res:
             return await finalize(res)
+        err_low = err.lower()
+        if "no video could be found" in err_low:
+            raise ParseError(
+                "yt-dlp 未检测到视频流（如果这是纯图片推文，请关闭「强制使用 yt-dlp」开关，默认模式可直接解析图片）。",
+                need_cookies=False,
+            )
         need_ck = not has_cookies_file() or any(
-            k in err.lower() for k in ("nsfw", "age", "login", "cookie", "sensitive", "protected", "authenticate")
+            k in err_low for k in ("nsfw", "age", "login", "cookie", "sensitive", "protected", "authenticate")
         )
         hint = (
             "该推文可能受年龄限制（敏感内容）或账号保护。请先在服务器配置有效的 X cookies.txt 后重试。"

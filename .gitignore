@@ -5,3 +5,4 @@ __pycache__/
 cookies.txt
 data/
 .DS_Store
+scripts/*.shortcut

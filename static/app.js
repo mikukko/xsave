@@ -1,21 +1,19 @@
 (() => {
   const HISTORY_KEY = "xsave_history_v1";
-  const TOKEN_KEY = "xsave_api_token";
+  const THEME_KEY = "xsave_theme";
 
   const els = {
+    btnThemeToggle: document.getElementById("btnThemeToggle"),
     form: document.getElementById("parseForm"),
     urlInput: document.getElementById("urlInput"),
     btnPasteClear: document.getElementById("btnPasteClear"),
     btnSubmit: document.getElementById("btnSubmit"),
     chkForceYtdlp: document.getElementById("chkForceYtdlp"),
-    btnAuthTrigger: document.getElementById("btnAuthTrigger"),
-    authBar: document.getElementById("authBar"),
-    tokenInput: document.getElementById("tokenInput"),
-    btnSaveToken: document.getElementById("btnSaveToken"),
     errorBox: document.getElementById("errorBox"),
     errorTitle: document.getElementById("errorTitle"),
     errorMessage: document.getElementById("errorMessage"),
     btnErrorCookieHelp: document.getElementById("btnErrorCookieHelp"),
+    featureGrid: document.getElementById("featureGrid"),
     resultStage: document.getElementById("resultStage"),
     galleryStage: document.getElementById("galleryStage"),
     btnZipDownload: document.getElementById("btnZipDownload"),
@@ -47,18 +45,31 @@
   };
 
   let currentResult = null;
-  let serverStatus = { auth_required: false, cookies_configured: false, ytdlp_version: "—", ffmpeg_available: false };
+  let serverStatus = { cookies_configured: false, ytdlp_version: "—", ffmpeg_available: false };
   let toastTimer = null;
+
+  // 主题初始化与手动切换
+  function initTheme() {
+    const saved = localStorage.getItem(THEME_KEY);
+    if (saved === "light" || saved === "dark") {
+      document.documentElement.setAttribute("data-theme", saved);
+    }
+  }
+
+  function toggleTheme() {
+    const cur = document.documentElement.getAttribute("data-theme");
+    const sysDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    const isDarkNow = cur ? cur === "dark" : sysDark;
+    const next = isDarkNow ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", next);
+    localStorage.setItem(THEME_KEY, next);
+  }
 
   function showToast(msg) {
     els.toast.textContent = msg;
     els.toast.classList.add("show");
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => els.toast.classList.remove("show"), 2200);
-  }
-
-  function getSavedToken() {
-    return localStorage.getItem(TOKEN_KEY) || "";
   }
 
   function formatDuration(sec) {
@@ -107,13 +118,6 @@
       }
       if (els.statusYtdlpText) {
         els.statusYtdlpText.textContent = serverStatus.ytdlp_version || "—";
-      }
-
-      if (serverStatus.auth_required) {
-        els.btnAuthTrigger.classList.remove("hidden");
-        if (!getSavedToken()) {
-          els.authBar.classList.remove("hidden");
-        }
       }
     } catch {
       // 忽略网络瞬断
@@ -209,7 +213,6 @@
     els.viewerBadge.textContent = badgeParts.join("  ") || (isPhoto ? "原图" : "MP4");
     els.viewerBadge.classList.toggle("hidden", !els.viewerBadge.textContent);
 
-    // 按媒体真实类型自动呈现最佳主动作
     els.btnSecondaryAction.classList.add("hidden");
     if (isPhoto) {
       els.btnBestDownload.href = item.best_download_url || item.best_url;
@@ -239,7 +242,6 @@
     }
     els.btnCopyBestUrl.dataset.url = item.best_url || "";
 
-    // 清晰度 / 格式列表
     els.formatsList.innerHTML = "";
     if (isGif && hasGifConvert) {
       const gifLi = document.createElement("li");
@@ -304,13 +306,13 @@
 
   function renderResult(data) {
     currentResult = data;
+    if (els.featureGrid) els.featureGrid.classList.add("hidden");
     els.resultStage.classList.remove("hidden");
 
     const allMedia = data.media || [];
     const photos = allMedia.filter((m) => m.type === "photo");
     const nonPhotos = allMedia.filter((m) => m.type !== "photo");
 
-    // 纯多图推文自动使用画廊视图 + 一键 ZIP 打包
     if (photos.length > 1 && nonPhotos.length === 0) {
       renderPhotoGallery(photos, data.photos_zip_url);
     } else {
@@ -336,7 +338,6 @@
       renderMediaAt(allMedia, 0);
     }
 
-    // 推文元数据
     if (data.author_avatar) {
       els.authorAvatar.src = data.author_avatar;
       els.authorAvatar.classList.remove("hidden");
@@ -424,19 +425,10 @@
 
     const engine = els.chkForceYtdlp.checked ? "ytdlp" : "auto";
     const params = new URLSearchParams({ url: input, engine });
-    const headers = {};
-    const token = getSavedToken();
-    if (token) headers["X-API-Key"] = token;
 
     try {
-      const resp = await fetch(`/api/parse?${params.toString()}`, { headers });
+      const resp = await fetch(`/api/parse?${params.toString()}`);
       const payload = await resp.json().catch(() => ({}));
-
-      if (resp.status === 401) {
-        els.authBar.classList.remove("hidden");
-        showError("服务端已启用 API_TOKEN 保护，请在上方输入正确密钥后重试。");
-        return;
-      }
 
       if (!resp.ok || !payload.ok) {
         showError(payload.error || "解析失败，请稍后重试。", Boolean(payload.need_cookies));
@@ -451,6 +443,10 @@
       els.btnSubmit.disabled = false;
       els.btnSubmit.classList.remove("loading");
     }
+  }
+
+  if (els.btnThemeToggle) {
+    els.btnThemeToggle.addEventListener("click", toggleTheme);
   }
 
   els.form.addEventListener("submit", (e) => {
@@ -493,17 +489,6 @@
     }
   });
 
-  els.btnAuthTrigger.addEventListener("click", () => {
-    els.authBar.classList.toggle("hidden");
-    els.tokenInput.value = getSavedToken();
-  });
-
-  els.btnSaveToken.addEventListener("click", () => {
-    localStorage.setItem(TOKEN_KEY, els.tokenInput.value.trim());
-    els.authBar.classList.add("hidden");
-    showToast("密钥已保存在当前浏览器");
-  });
-
   els.btnClearHistory.addEventListener("click", () => {
     localStorage.removeItem(HISTORY_KEY);
     renderHistory();
@@ -538,6 +523,7 @@
     navigator.serviceWorker.register("/sw.js").catch(() => {});
   }
 
+  initTheme();
   updatePasteButton();
   renderHistory();
   refreshStatus();

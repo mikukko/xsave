@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""生成并签名 XSave iOS/macOS 快捷指令（.shortcut）。"""
+"""生成并签名 XSave 个人自用 iOS/macOS 快捷指令（无 API_TOKEN，仅需填写服务器地址）。"""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ import uuid
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-OUT_PATH = BASE_DIR / "static" / "XSave.shortcut"
+OUT_PATH = BASE_DIR / "scripts" / "XSave.shortcut"
 
 OBJ_CHAR = "\ufffc"  # Apple Shortcuts 内联变量占位符
 
@@ -53,9 +53,8 @@ def _extension_input() -> dict:
     return {"Type": "ExtensionInput"}
 
 
-def build_shortcut_plist(default_server: str = "https://your-xsave-domain.com") -> dict:
+def build_shortcut_plist(default_server: str = "http://你的服务器IP:8765") -> dict:
     u_server = str(uuid.uuid4()).upper()
-    u_token = str(uuid.uuid4()).upper()
     u_encode = str(uuid.uuid4()).upper()
     u_api_url = str(uuid.uuid4()).upper()
     u_fetch_json = str(uuid.uuid4()).upper()
@@ -74,15 +73,7 @@ def build_shortcut_plist(default_server: str = "https://your-xsave-domain.com") 
                 "WFTextActionText": default_server,
             },
         },
-        # 1: API 密钥（可选，支持导入时提问）
-        {
-            "WFWorkflowActionIdentifier": "is.workflow.actions.gettext",
-            "WFWorkflowActionParameters": {
-                "UUID": u_token,
-                "WFTextActionText": "",
-            },
-        },
-        # 2: 对输入的推文链接进行 URL 编码
+        # 1: 对输入的推文链接进行 URL 编码
         {
             "WFWorkflowActionIdentifier": "is.workflow.actions.urlencode",
             "WFWorkflowActionParameters": {
@@ -91,7 +82,7 @@ def build_shortcut_plist(default_server: str = "https://your-xsave-domain.com") 
                 "WFInput": _token_string([_extension_input()]),
             },
         },
-        # 3: 拼接 XSave 快捷指令接口地址
+        # 2: 拼接 XSave 快捷指令接口地址
         {
             "WFWorkflowActionIdentifier": "is.workflow.actions.url",
             "WFWorkflowActionParameters": {
@@ -101,13 +92,11 @@ def build_shortcut_plist(default_server: str = "https://your-xsave-domain.com") 
                         _action_output(u_server, "文本"),
                         "/api/shortcut?format=json&url=",
                         _action_output(u_encode, "已编码的 URL"),
-                        "&token=",
-                        _action_output(u_token, "文本"),
                     ]
                 ),
             },
         },
-        # 4: 请求解析接口（返回 JSON）
+        # 3: 请求解析接口（返回 JSON）
         {
             "WFWorkflowActionIdentifier": "is.workflow.actions.downloadurl",
             "WFWorkflowActionParameters": {
@@ -116,7 +105,7 @@ def build_shortcut_plist(default_server: str = "https://your-xsave-domain.com") 
                 "WFURL": _token_string([_action_output(u_api_url, "URL")]),
             },
         },
-        # 5: 取出 urls 列表（兼容多视频、多图与 GIF 真动图）
+        # 4: 取出 urls 列表（兼容单/多视频、真实 GIF 动图、多张原图）
         {
             "WFWorkflowActionIdentifier": "is.workflow.actions.getvalueforkey",
             "WFWorkflowActionParameters": {
@@ -128,7 +117,7 @@ def build_shortcut_plist(default_server: str = "https://your-xsave-domain.com") 
                 },
             },
         },
-        # 6: 重复每一项（开始）
+        # 5: 重复每一项（开始）
         {
             "WFWorkflowActionIdentifier": "is.workflow.actions.repeat.each",
             "WFWorkflowActionParameters": {
@@ -140,7 +129,7 @@ def build_shortcut_plist(default_server: str = "https://your-xsave-domain.com") 
                 },
             },
         },
-        # 7: 下载当前媒体直链（MP4 / 真实 .gif / 原图）
+        # 6: 下载当前媒体直链（MP4 / 真实 .gif / 原图）
         {
             "WFWorkflowActionIdentifier": "is.workflow.actions.downloadurl",
             "WFWorkflowActionParameters": {
@@ -149,7 +138,7 @@ def build_shortcut_plist(default_server: str = "https://your-xsave-domain.com") 
                 "WFURL": _token_string([_var_attachment("Repeat Item")]),
             },
         },
-        # 8: 存储到系统相簿（最近项目）
+        # 7: 存储到系统相簿（最近项目）
         {
             "WFWorkflowActionIdentifier": "is.workflow.actions.savetocameraroll",
             "WFWorkflowActionParameters": {
@@ -160,7 +149,7 @@ def build_shortcut_plist(default_server: str = "https://your-xsave-domain.com") 
                 },
             },
         },
-        # 9: 重复每一项（结束）
+        # 8: 重复每一项（结束）
         {
             "WFWorkflowActionIdentifier": "is.workflow.actions.repeat.each",
             "WFWorkflowActionParameters": {
@@ -168,7 +157,7 @@ def build_shortcut_plist(default_server: str = "https://your-xsave-domain.com") 
                 "WFControlFlowMode": 2,
             },
         },
-        # 10: 保存完成通知
+        # 9: 保存完成通知
         {
             "WFWorkflowActionIdentifier": "is.workflow.actions.notification",
             "WFWorkflowActionParameters": {
@@ -185,8 +174,8 @@ def build_shortcut_plist(default_server: str = "https://your-xsave-domain.com") 
         "WFWorkflowHasOutputFallback": False,
         "WFWorkflowHasShortcutInputVariables": True,
         "WFWorkflowIcon": {
-            "WFWorkflowIconGlyphNumber": 59722,  # 下载箭头图标
-            "WFWorkflowIconStartColor": 463140863,  # 品牌钴蓝
+            "WFWorkflowIconGlyphNumber": 59722,
+            "WFWorkflowIconStartColor": 463140863,
         },
         "WFWorkflowImportQuestions": [
             {
@@ -195,13 +184,6 @@ def build_shortcut_plist(default_server: str = "https://your-xsave-domain.com") 
                 "DefaultValue": default_server,
                 "ParameterKey": "WFTextActionText",
                 "Text": "请输入你的 XSave 服务器地址（末尾不要加 /，例如 https://xsave.example.com）",
-            },
-            {
-                "ActionIndex": 1,
-                "Category": "Parameter",
-                "DefaultValue": "",
-                "ParameterKey": "WFTextActionText",
-                "Text": "如果服务器设置了 API_TOKEN 请输入（未设置直接留空）",
             },
         ],
         "WFWorkflowInputContentItemClasses": [
@@ -217,7 +199,7 @@ def build_shortcut_plist(default_server: str = "https://your-xsave-domain.com") 
         },
         "WFWorkflowOutputContentItemClasses": [],
         "WFWorkflowTypes": [
-            "ActionExtension",  # 允许在 iOS / macOS 共享表单中显示
+            "ActionExtension",
             "Watch",
         ],
     }
@@ -237,7 +219,8 @@ def main() -> None:
             ["shortcuts", "sign", "--mode", "anyone", "--input", str(unsigned_path), "--output", str(OUT_PATH)],
             check=True,
         )
-        print(f"已生成并签名快捷指令: {OUT_PATH} ({OUT_PATH.stat().st_size} bytes)")
+        OUT_PATH.chmod(0o644)
+        print(f"已生成并签名精简版快捷指令: {OUT_PATH} ({OUT_PATH.stat().st_size} bytes)")
     finally:
         unsigned_path.unlink(missing_ok=True)
 

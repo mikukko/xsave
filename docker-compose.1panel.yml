@@ -17,7 +17,6 @@ services:
     environment:
       - TZ=${TIME_ZONE:-Asia/Shanghai}
       - PORT=8765
-      - API_TOKEN=${API_TOKEN:-}
       - COOKIES_FILE=/data/cookies.txt
     healthcheck:
       test:

@@ -1,8 +1,8 @@
-const CACHE_NAME = "xsave-shell-v8";
+const CACHE_NAME = "xsave-shell-v12";
 const SHELL_ASSETS = [
   "/",
-  "/static/app.css?v=7",
-  "/static/app.js?v=7",
+  "/static/app.css?v=11",
+  "/static/app.js?v=11",
   "/manifest.webmanifest",
   "/static/icons/icon-192.png",
   "/static/icons/icon-512.png",
