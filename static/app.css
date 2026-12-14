@@ -908,10 +908,6 @@ body {
   color: var(--ink-secondary);
 }
 
-.shortcut-install-box {
-  margin-bottom: 14px;
-}
-
 .dialog-subhead {
   margin: 18px 0 8px;
   font-size: 14px;

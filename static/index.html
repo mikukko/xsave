@@ -12,7 +12,7 @@
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="/static/icons/icon.svg" />
   <link rel="apple-touch-icon" href="/static/icons/icon-192.png" />
-  <link rel="stylesheet" href="/static/app.css?v=6" />
+  <link rel="stylesheet" href="/static/app.css?v=7" />
 </head>
 <body>
   <div class="shell">
@@ -21,14 +21,6 @@
         <img class="brand-mark" src="/static/icons/icon.svg" alt="" width="28" height="28" />
         <span class="brand-name">XSave</span>
       </div>
-      <nav class="topbar-actions" aria-label="工具栏">
-        <button type="button" class="tool-btn" id="btnShortcutModal">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/><path d="M13 7h4a2 2 0 0 1 2 2v2M11 17H7a2 2 0 0 1-2-2v-2"/>
-          </svg>
-          <span>快捷指令</span>
-        </button>
-      </nav>
     </header>
 
     <main class="main">
@@ -162,46 +154,6 @@
     </main>
   </div>
 
-  <!-- 快捷指令配置弹窗 -->
-  <dialog id="shortcutDialog" class="sheet-dialog">
-    <div class="dialog-header">
-      <h2>iOS 快捷指令</h2>
-      <button type="button" class="close-btn" data-close="shortcutDialog" aria-label="关闭">✕</button>
-    </div>
-    <div class="dialog-body">
-      <p class="dialog-lead">导入后在 X App 点「分享 → XSave」，自动识别视频（存最高清 MP4）、GIF（自动转真实 .gif 动图）和无压缩原图，直接保存到相册。</p>
-
-      <div class="shortcut-install-box">
-        <a id="btnInstallShortcut" class="best-download-btn" href="/static/XSave.shortcut">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 3v13"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/>
-          </svg>
-          <span id="installShortcutLabel">一键添加快捷指令</span>
-        </a>
-      </div>
-
-      <div class="code-card">
-        <div class="code-card-head">
-          <span id="serverOriginLabel">导入时填写的服务器地址</span>
-          <button type="button" class="copy-chip" id="btnCopyServerOrigin">复制地址</button>
-        </div>
-        <code id="serverOriginPreview"></code>
-      </div>
-
-      <div class="code-card">
-        <div class="code-card-head">
-          <span>快捷指令直调接口（如需手动编排）</span>
-          <button type="button" class="copy-chip" id="btnCopyShortcutEndpoint">复制接口</button>
-        </div>
-        <code id="shortcutEndpointPreview"></code>
-      </div>
-
-      <div class="tip-banner">
-        导入时按提示填入上方服务器地址（末尾不带 /）即可完成配置，支持多图与多视频自动批量存入相册。
-      </div>
-    </div>
-  </dialog>
-
   <!-- 敏感视频与引擎状态弹窗（仅在报错需要时按需弹出） -->
   <dialog id="cookieDialog" class="sheet-dialog">
     <div class="dialog-header">
@@ -239,6 +191,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="/static/app.js?v=6"></script>
+  <script src="/static/app.js?v=7"></script>
 </body>
 </html>

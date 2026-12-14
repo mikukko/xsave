@@ -16,7 +16,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
-from .config import ALLOWED_MEDIA_HOSTS, API_TOKEN, COOKIES_FILE, REQUEST_TIMEOUT, SHORTCUT_URL, STATIC_DIR
+from .config import ALLOWED_MEDIA_HOSTS, API_TOKEN, COOKIES_FILE, REQUEST_TIMEOUT, STATIC_DIR
 from .parser import DEFAULT_HEADERS, ParseError, has_cookies_file, parse_tweet
 
 app = FastAPI(title="XSave — 自建 X 视频 / GIF / 图片解析与下载服务", version="1.2.0")
@@ -127,7 +127,6 @@ async def api_status() -> dict[str, Any]:
         "cookies_path": COOKIES_FILE.name,
         "ytdlp_version": yt_dlp.version.__version__,
         "ffmpeg_available": bool(FFMPEG_BIN),
-        "shortcut_url": SHORTCUT_URL,
     }
 
 

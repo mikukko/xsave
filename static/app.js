@@ -40,16 +40,7 @@
     historySection: document.getElementById("historySection"),
     historyList: document.getElementById("historyList"),
     btnClearHistory: document.getElementById("btnClearHistory"),
-    btnShortcutModal: document.getElementById("btnShortcutModal"),
-    shortcutDialog: document.getElementById("shortcutDialog"),
     cookieDialog: document.getElementById("cookieDialog"),
-    btnInstallShortcut: document.getElementById("btnInstallShortcut"),
-    installShortcutLabel: document.getElementById("installShortcutLabel"),
-    serverOriginLabel: document.getElementById("serverOriginLabel"),
-    serverOriginPreview: document.getElementById("serverOriginPreview"),
-    btnCopyServerOrigin: document.getElementById("btnCopyServerOrigin"),
-    shortcutEndpointPreview: document.getElementById("shortcutEndpointPreview"),
-    btnCopyShortcutEndpoint: document.getElementById("btnCopyShortcutEndpoint"),
     statusCookieText: document.getElementById("statusCookieText"),
     statusYtdlpText: document.getElementById("statusYtdlpText"),
     toast: document.getElementById("toast"),
@@ -103,36 +94,6 @@
     els.btnPasteClear.textContent = els.urlInput.value.trim() ? "清空" : "粘贴";
   }
 
-  function updateShortcutPreview() {
-    const isLoopback = ["127.0.0.1", "localhost", "::1"].includes(window.location.hostname);
-    const displayOrigin = isLoopback ? "http://你的服务器IP:8765" : window.location.origin;
-    const token = getSavedToken();
-    const tokenPart = token ? `&token=${encodeURIComponent(token)}` : "";
-    if (els.serverOriginLabel) {
-      els.serverOriginLabel.textContent = isLoopback
-        ? "服务器地址（示例，请替换为你的实际 IP 或域名）"
-        : "导入时填写的服务器地址（当前服务）";
-    }
-    if (els.serverOriginPreview) {
-      els.serverOriginPreview.textContent = displayOrigin;
-    }
-    els.shortcutEndpointPreview.textContent = `${displayOrigin}/api/shortcut?format=text&url={URL}${tokenPart}`;
-    if (els.btnInstallShortcut && els.installShortcutLabel) {
-      if (serverStatus.shortcut_url) {
-        els.btnInstallShortcut.href = serverStatus.shortcut_url;
-        els.btnInstallShortcut.target = "_blank";
-        els.btnInstallShortcut.rel = "noopener noreferrer";
-        els.btnInstallShortcut.removeAttribute("download");
-        els.installShortcutLabel.textContent = "在快捷指令中一键添加";
-      } else {
-        els.btnInstallShortcut.href = "/static/XSave.shortcut";
-        els.btnInstallShortcut.removeAttribute("target");
-        els.btnInstallShortcut.setAttribute("download", "XSave.shortcut");
-        els.installShortcutLabel.textContent = "下载 XSave 快捷指令";
-      }
-    }
-  }
-
   async function refreshStatus() {
     try {
       const resp = await fetch("/api/status");
@@ -154,7 +115,6 @@
           els.authBar.classList.remove("hidden");
         }
       }
-      updateShortcutPreview();
     } catch {
       // 忽略网络瞬断
     }
@@ -541,7 +501,6 @@
   els.btnSaveToken.addEventListener("click", () => {
     localStorage.setItem(TOKEN_KEY, els.tokenInput.value.trim());
     els.authBar.classList.add("hidden");
-    updateShortcutPreview();
     showToast("密钥已保存在当前浏览器");
   });
 
@@ -551,34 +510,9 @@
     showToast("已清空解析历史");
   });
 
-  els.btnShortcutModal.addEventListener("click", () => {
-    updateShortcutPreview();
-    els.shortcutDialog.showModal();
-  });
-
   els.btnErrorCookieHelp.addEventListener("click", () => {
     refreshStatus();
     els.cookieDialog.showModal();
-  });
-
-  if (els.btnCopyServerOrigin) {
-    els.btnCopyServerOrigin.addEventListener("click", async () => {
-      try {
-        await navigator.clipboard.writeText(els.serverOriginPreview.textContent);
-        showToast("已复制服务器地址");
-      } catch {
-        showToast("复制失败");
-      }
-    });
-  }
-
-  els.btnCopyShortcutEndpoint.addEventListener("click", async () => {
-    try {
-      await navigator.clipboard.writeText(els.shortcutEndpointPreview.textContent);
-      showToast("已复制快捷指令接口地址");
-    } catch {
-      showToast("复制失败");
-    }
   });
 
   document.querySelectorAll("[data-close]").forEach((btn) => {
@@ -587,11 +521,11 @@
     });
   });
 
-  [els.shortcutDialog, els.cookieDialog].forEach((dlg) => {
-    dlg.addEventListener("click", (e) => {
-      if (e.target === dlg) dlg.close();
+  if (els.cookieDialog) {
+    els.cookieDialog.addEventListener("click", (e) => {
+      if (e.target === els.cookieDialog) els.cookieDialog.close();
     });
-  });
+  }
 
   const queryUrl = new URLSearchParams(window.location.search).get("url");
   if (queryUrl) {
@@ -605,7 +539,6 @@
   }
 
   updatePasteButton();
-  updateShortcutPreview();
   renderHistory();
   refreshStatus();
 })();

@@ -18,7 +18,6 @@ services:
       - TZ=${TIME_ZONE:-Asia/Shanghai}
       - PORT=8765
       - API_TOKEN=${API_TOKEN:-}
-      - SHORTCUT_URL=${SHORTCUT_URL:-}
       - COOKIES_FILE=/data/cookies.txt
     healthcheck:
       test:

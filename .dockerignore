@@ -10,3 +10,5 @@ data/
 README.md
 start.sh
 docker-compose.yml
+docker-compose.1panel.yml
+scripts/
