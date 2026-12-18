@@ -46,14 +46,32 @@
     cookieDialog: document.getElementById("cookieDialog"),
     statusCookieText: document.getElementById("statusCookieText"),
     statusYtdlpText: document.getElementById("statusYtdlpText"),
+    imageFallbackDialog: document.getElementById("imageFallbackDialog"),
+    fallbackImageEl: document.getElementById("fallbackImageEl"),
     toast: document.getElementById("toast"),
   };
 
   let currentResult = null;
+  let currentPhotosForBatch = [];
   let historyExpanded = false;
   let historyPage = 1;
   let serverStatus = { cookies_configured: false, ytdlp_version: "—", ffmpeg_available: false };
   let toastTimer = null;
+
+  // 缓存已下载好的 File（用于 iOS 大文件下载超过手势时效后的 0ms 二次轻点保存）
+  const readyFileCache = new Map();
+
+  // 检测是否运行在 iOS 设备或 iOS PWA (standalone) 模式
+  const isIOS =
+    /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const isStandalonePWA =
+    window.navigator.standalone === true ||
+    (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
+
+  function shouldUseNativeShare() {
+    return isIOS && typeof navigator.share === "function";
+  }
 
   // 主题初始化与手动切换（同步更新 iOS PWA 状态栏 theme-color）
   function syncThemeColor(theme) {
@@ -86,7 +104,7 @@
     els.toast.textContent = msg;
     els.toast.classList.add("show");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => els.toast.classList.remove("show"), 2200);
+    toastTimer = setTimeout(() => els.toast.classList.remove("show"), 2600);
   }
 
   function formatDuration(sec) {
@@ -116,6 +134,235 @@
     if (engine === "vxtwitter") return "VxTwitter";
     if (engine === "ytdlp") return usedCookies ? "yt-dlp · Cookie" : "yt-dlp";
     return engine || "";
+  }
+
+  function inferMimeAndName(href, fallbackKind = "mp4") {
+    let filename = "";
+    try {
+      const u = new URL(href, window.location.origin);
+      filename = u.searchParams.get("filename") || "";
+    } catch {}
+    if (!filename) {
+      const ext = fallbackKind === "gif" ? "gif" : fallbackKind === "photo" ? "jpg" : "mp4";
+      filename = `xsave_media.${ext}`;
+    }
+    const lower = filename.toLowerCase();
+    let mime = "application/octet-stream";
+    if (lower.endsWith(".gif") || fallbackKind === "gif") mime = "image/gif";
+    else if (lower.endsWith(".png")) mime = "image/png";
+    else if (lower.endsWith(".webp")) mime = "image/webp";
+    else if (lower.endsWith(".jpg") || lower.endsWith(".jpeg") || fallbackKind === "photo") mime = "image/jpeg";
+    else if (lower.endsWith(".mp4") || fallbackKind === "video") mime = "video/mp4";
+    return { filename, mime };
+  }
+
+  async function fetchAsFile(href, fallbackKind, onProgress) {
+    const resp = await fetch(href);
+    if (!resp.ok) {
+      throw new Error(`下载失败（HTTP ${resp.status}）`);
+    }
+    const total = Number(resp.headers.get("content-length") || 0);
+    const headerCt = (resp.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+    const { filename, mime: guessedMime } = inferMimeAndName(href, fallbackKind);
+    const finalMime = headerCt && headerCt !== "application/octet-stream" ? headerCt : guessedMime;
+
+    let blob;
+    if (resp.body && typeof resp.body.getReader === "function" && total > 0 && onProgress) {
+      const reader = resp.body.getReader();
+      const chunks = [];
+      let received = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(value);
+        received += value.byteLength;
+        onProgress(Math.min(99, Math.round((received / total) * 100)));
+      }
+      blob = new Blob(chunks, { type: finalMime });
+    } else {
+      const raw = await resp.blob();
+      blob = raw.type === finalMime ? raw : new Blob([raw], { type: finalMime });
+    }
+    return new File([blob], filename, { type: finalMime });
+  }
+
+  function setButtonLabel(anchorEl, text) {
+    const span = anchorEl.querySelector("span");
+    if (span) span.textContent = text;
+    else anchorEl.textContent = text;
+  }
+
+  function getButtonLabel(anchorEl) {
+    const span = anchorEl.querySelector("span");
+    return span ? span.textContent : anchorEl.textContent;
+  }
+
+  async function shareFilesOrFallback(files, anchorEl, originalLabel, fallbackImageUrl) {
+    const canShareFiles =
+      typeof navigator.share === "function" &&
+      (!navigator.canShare || navigator.canShare({ files }));
+
+    if (canShareFiles) {
+      try {
+        // 仅传 files 字段，确保 iOS 系统共享菜单第一排直接显示「存储图像 / 存储视频」
+        await navigator.share({ files });
+        anchorEl.classList.remove("is-ready");
+        setButtonLabel(anchorEl, originalLabel);
+        return "shared";
+      } catch (err) {
+        if (err && err.name === "AbortError") {
+          // 用户主动取消共享面板，正常恢复原状
+          return "cancelled";
+        }
+        if (err && err.name === "NotAllowedError") {
+          // iOS 常见：大文件下载耗时较长导致首次点击手势过期；缓存文件后引导 0ms 轻点一次
+          return "retry_tap";
+        }
+        throw err;
+      }
+    }
+
+    // 极少数不支持 files 共享的环境（如非 HTTPS 下的 iOS 主屏幕 PWA）：绝不跳转到无法返回的附件死页
+    if (isStandalonePWA) {
+      if (files.length === 1 && files[0].type.startsWith("image/")) {
+        const objUrl = URL.createObjectURL(files[0]);
+        els.fallbackImageEl.src = objUrl;
+        els.imageFallbackDialog.showModal();
+        return "fallback_modal";
+      }
+      showToast("iOS 主屏幕模式需通过 HTTPS 访问以调起系统保存，请使用 HTTPS 域名或在 Safari 中打开");
+      return "need_https";
+    }
+
+    // 兜底 Blob 触发下载
+    const objUrl = URL.createObjectURL(files[0]);
+    const a = document.createElement("a");
+    a.href = objUrl;
+    a.download = files[0].name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(objUrl), 60000);
+    return "blob_download";
+  }
+
+  /**
+   * 拦截 iOS / PWA 下的保存点击：
+   * 用 fetch 拉取文件并调起系统原生 Share Sheet（「存储图像 / 存储视频」直入相册），
+   * 彻底避免 iOS Standalone PWA 跳转到无法返回的白屏附件页。
+   */
+  async function handleSmartSaveClick(event, anchorEl, fallbackKind = "mp4") {
+    // 桌面浏览器保持原生 <a download> 直下体验
+    if (!shouldUseNativeShare() && !isStandalonePWA) {
+      return;
+    }
+
+    const href = anchorEl.getAttribute("href");
+    if (!href || href === "#") return;
+    event.preventDefault();
+
+    const cacheKey = href;
+    const originalLabel = anchorEl.dataset.origLabel || getButtonLabel(anchorEl);
+    anchorEl.dataset.origLabel = originalLabel;
+
+    // 如果已经缓存了该文件（大文件超时后的第二次轻点，或重复保存），0ms 同步拉起系统共享菜单
+    if (readyFileCache.has(cacheKey)) {
+      const cachedFiles = readyFileCache.get(cacheKey);
+      try {
+        const res = await shareFilesOrFallback(cachedFiles, anchorEl, originalLabel, href);
+        if (res === "shared") showToast("已打开系统保存菜单");
+      } catch (err) {
+        showToast(err.message || "保存失败，请重试");
+      }
+      return;
+    }
+
+    anchorEl.classList.add("is-busy");
+    setButtonLabel(anchorEl, fallbackKind === "gif" ? "正在生成 GIF…" : "正在下载…");
+
+    try {
+      const file = await fetchAsFile(href, fallbackKind, (pct) => {
+        setButtonLabel(anchorEl, fallbackKind === "gif" ? `生成 GIF ${pct}%` : `下载中 ${pct}%`);
+      });
+      readyFileCache.set(cacheKey, [file]);
+      anchorEl.classList.remove("is-busy");
+
+      const status = await shareFilesOrFallback([file], anchorEl, originalLabel, href);
+      if (status === "retry_tap") {
+        anchorEl.classList.add("is-ready");
+        setButtonLabel(anchorEl, "已就绪，点此保存到相册");
+        showToast("文件已准备好，轻点绿色按钮保存到相册");
+      } else {
+        setButtonLabel(anchorEl, originalLabel);
+      }
+    } catch (err) {
+      anchorEl.classList.remove("is-busy", "is-ready");
+      setButtonLabel(anchorEl, originalLabel);
+      showToast(err.message || "获取文件失败，请重试");
+    }
+  }
+
+  /**
+   * iOS 多图一键批量保存到相册（直接多文件 Share Sheet ->「存储 N 张图像」，无需解压 ZIP）
+   */
+  async function handleBatchPhotoSaveClick(event) {
+    if (!shouldUseNativeShare() && !isStandalonePWA) {
+      return;
+    }
+    if (!currentPhotosForBatch.length) return;
+    event.preventDefault();
+
+    const anchorEl = els.btnZipDownload;
+    const cacheKey = `batch:${currentResult ? currentResult.tweet_id : ""}`;
+    const originalLabel = anchorEl.dataset.origLabel || getButtonLabel(anchorEl);
+    anchorEl.dataset.origLabel = originalLabel;
+
+    if (readyFileCache.has(cacheKey)) {
+      const cachedFiles = readyFileCache.get(cacheKey);
+      try {
+        await shareFilesOrFallback(cachedFiles, anchorEl, originalLabel, "");
+      } catch (err) {
+        showToast(err.message || "批量保存失败");
+      }
+      return;
+    }
+
+    anchorEl.classList.add("is-busy");
+    const total = currentPhotosForBatch.length;
+    let doneCount = 0;
+    setButtonLabel(anchorEl, `正在获取原图 (0/${total})…`);
+
+    try {
+      const files = await Promise.all(
+        currentPhotosForBatch.map(async (photo) => {
+          const file = await fetchAsFile(photo.best_download_url || photo.best_url, "photo");
+          doneCount += 1;
+          setButtonLabel(anchorEl, `正在获取原图 (${doneCount}/${total})…`);
+          return file;
+        })
+      );
+      readyFileCache.set(cacheKey, files);
+      anchorEl.classList.remove("is-busy");
+
+      const status = await shareFilesOrFallback(files, anchorEl, originalLabel, "");
+      if (status === "retry_tap") {
+        anchorEl.classList.add("is-ready");
+        setButtonLabel(anchorEl, `已就绪，点此保存全部 ${total} 张到相册`);
+        showToast(`全部 ${total} 张原图已备好，轻点绿色按钮存入相册`);
+      } else {
+        setButtonLabel(anchorEl, originalLabel);
+      }
+    } catch (err) {
+      anchorEl.classList.remove("is-busy", "is-ready");
+      setButtonLabel(anchorEl, originalLabel);
+      showToast(err.message || "批量拉取原图失败");
+    }
+  }
+
+  function bindSmartSave(anchorEl, kind) {
+    anchorEl.dataset.saveKind = kind;
+    delete anchorEl.dataset.origLabel;
+    anchorEl.classList.remove("is-busy", "is-ready");
   }
 
   function updatePasteButton() {
@@ -153,6 +400,8 @@
 
   function resetResult() {
     currentResult = null;
+    currentPhotosForBatch = [];
+    readyFileCache.clear();
     clearError();
     els.previewVideo.pause();
     els.previewVideo.removeAttribute("src");
@@ -162,6 +411,9 @@
     els.formatsList.innerHTML = "";
     els.photoGrid.innerHTML = "";
     els.mediaTabs.innerHTML = "";
+    els.btnBestDownload.classList.remove("is-busy", "is-ready");
+    els.btnSecondaryAction.classList.remove("is-busy", "is-ready");
+    els.btnZipDownload.classList.remove("is-busy", "is-ready");
     els.resultStage.classList.add("hidden");
     if (els.featureGrid) els.featureGrid.classList.remove("hidden");
   }
@@ -172,13 +424,18 @@
   }
 
   function renderPhotoGallery(photos, zipUrl) {
+    currentPhotosForBatch = photos;
     els.galleryStage.classList.remove("hidden");
     els.singleStage.classList.add("hidden");
     els.previewVideo.pause();
 
-    if (zipUrl) {
-      els.btnZipDownload.href = zipUrl;
-      els.zipDownloadLabel.textContent = `一键打包全部原图 (${photos.length} 张 ZIP)`;
+    if (zipUrl || photos.length > 1) {
+      els.btnZipDownload.href = zipUrl || "#";
+      delete els.btnZipDownload.dataset.origLabel;
+      els.btnZipDownload.classList.remove("is-busy", "is-ready");
+      els.zipDownloadLabel.textContent = shouldUseNativeShare()
+        ? `一键保存全部原图到相册 (${photos.length} 张)`
+        : `一键打包全部原图 (${photos.length} 张 ZIP)`;
       els.btnZipDownload.classList.remove("hidden");
     } else {
       els.btnZipDownload.classList.add("hidden");
@@ -200,6 +457,10 @@
           <button type="button" class="photo-copy-btn">复制</button>
         </div>
       `;
+      const dlLink = card.querySelector(".photo-dl-link");
+      bindSmartSave(dlLink, "photo");
+      dlLink.addEventListener("click", (e) => handleSmartSaveClick(e, dlLink, "photo"));
+
       card.querySelector(".photo-copy-btn").addEventListener("click", async () => {
         try {
           await navigator.clipboard.writeText(photo.best_url || "");
@@ -253,18 +514,22 @@
     els.btnSecondaryAction.classList.add("hidden");
     if (isPhoto) {
       els.btnBestDownload.href = item.best_download_url || item.best_url;
+      bindSmartSave(els.btnBestDownload, "photo");
       const bestSize = bestFmt ? formatFileSize(bestFmt.file_size) : "";
       els.bestDownloadLabel.textContent = bestSize ? `保存无压缩原图 (${bestSize})` : "保存无压缩原图";
       els.formatsHeading.textContent = "图片尺寸";
     } else if (isGif && hasGifConvert) {
       els.btnBestDownload.href = item.gif_download_url;
+      bindSmartSave(els.btnBestDownload, "gif");
       els.bestDownloadLabel.textContent = "保存真实 GIF 动图";
       els.btnSecondaryAction.href = item.best_download_url || item.best_url;
-      els.btnSecondaryAction.textContent = "保存原 MP4";
+      bindSmartSave(els.btnSecondaryAction, "video");
+      setButtonLabel(els.btnSecondaryAction, "保存原 MP4");
       els.btnSecondaryAction.classList.remove("hidden");
       els.formatsHeading.textContent = "更多格式";
     } else {
       els.btnBestDownload.href = item.best_download_url || item.best_url;
+      bindSmartSave(els.btnBestDownload, "video");
       const qLabel = bestFmt ? bestFmt.quality_label : "MP4";
       const bestSize = bestFmt ? formatFileSize(bestFmt.file_size) : "";
       els.bestDownloadLabel.textContent = bestSize
@@ -272,7 +537,8 @@
         : `保存最高清 (${qLabel})`;
       if (hasGifConvert) {
         els.btnSecondaryAction.href = item.gif_download_url;
-        els.btnSecondaryAction.textContent = "转存 GIF";
+        bindSmartSave(els.btnSecondaryAction, "gif");
+        setButtonLabel(els.btnSecondaryAction, "转存 GIF");
         els.btnSecondaryAction.classList.remove("hidden");
       }
       els.formatsHeading.textContent = "可选清晰度";
@@ -291,6 +557,9 @@
         </div>
         <a class="row-download-btn" href="${item.gif_download_url}" download>下载</a>
       `;
+      const gifDl = gifLi.querySelector(".row-download-btn");
+      bindSmartSave(gifDl, "gif");
+      gifDl.addEventListener("click", (e) => handleSmartSaveClick(e, gifDl, "gif"));
       els.formatsList.appendChild(gifLi);
     }
 
@@ -334,6 +603,9 @@
       dl.href = fmt.download_url || fmt.url;
       dl.setAttribute("download", "");
       dl.textContent = "下载";
+      const fmtKind = isPhoto ? "photo" : "video";
+      bindSmartSave(dl, fmtKind);
+      dl.addEventListener("click", (e) => handleSmartSaveClick(e, dl, fmtKind));
 
       li.appendChild(info);
       li.appendChild(dl);
@@ -353,6 +625,7 @@
     if (photos.length > 1 && nonPhotos.length === 0) {
       renderPhotoGallery(photos, data.photos_zip_url);
     } else {
+      currentPhotosForBatch = [];
       els.galleryStage.classList.add("hidden");
       els.singleStage.classList.remove("hidden");
 
@@ -472,7 +745,6 @@
       els.historyList.appendChild(li);
     });
 
-    // 折叠与分页控制栏
     if (!els.historyFooter) return;
     els.historyFooter.innerHTML = "";
     if (total <= HISTORY_COLLAPSED_COUNT) {
@@ -580,6 +852,14 @@
     els.btnThemeToggle.addEventListener("click", toggleTheme);
   }
 
+  els.btnBestDownload.addEventListener("click", (e) =>
+    handleSmartSaveClick(e, els.btnBestDownload, els.btnBestDownload.dataset.saveKind || "video")
+  );
+  els.btnSecondaryAction.addEventListener("click", (e) =>
+    handleSmartSaveClick(e, els.btnSecondaryAction, els.btnSecondaryAction.dataset.saveKind || "video")
+  );
+  els.btnZipDownload.addEventListener("click", (e) => handleBatchPhotoSaveClick(e));
+
   els.form.addEventListener("submit", (e) => {
     e.preventDefault();
     runParse();
@@ -589,13 +869,11 @@
     updatePasteButton();
     const val = els.urlInput.value.trim();
     if (!val) {
-      // 输入框删空时自动清掉当前解析结果（保留最近解析历史）
       resetResult();
       return;
     }
     if (currentResult) {
       const typedId = extractTweetIdFromText(val);
-      // 输入或粘贴了另一条链接时，先收起旧结果避免和未解析的新链接混淆
       if (!typedId || typedId !== currentResult.tweet_id) {
         resetResult();
       }
@@ -655,11 +933,12 @@
     });
   });
 
-  if (els.cookieDialog) {
-    els.cookieDialog.addEventListener("click", (e) => {
-      if (e.target === els.cookieDialog) els.cookieDialog.close();
+  [els.cookieDialog, els.imageFallbackDialog].forEach((dlg) => {
+    if (!dlg) return;
+    dlg.addEventListener("click", (e) => {
+      if (e.target === dlg) dlg.close();
     });
-  }
+  });
 
   const queryUrl = new URLSearchParams(window.location.search).get("url");
   if (queryUrl) {

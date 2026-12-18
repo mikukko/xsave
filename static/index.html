@@ -13,7 +13,7 @@
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="/static/icons/icon.svg" />
   <link rel="apple-touch-icon" sizes="180x180" href="/static/icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="/static/app.css?v=13" />
+  <link rel="stylesheet" href="/static/app.css?v=14" />
 </head>
 <body>
   <!-- 柔和极光与细腻点阵氛围背景 -->
@@ -206,7 +206,7 @@
             <div class="formats-section">
               <div class="section-head">
                 <h2 id="formatsHeading">可选清晰度</h2>
-                <span class="hint-text">Safari 点击后保存至“文件”</span>
+                <span class="hint-text" id="saveHintText">点击直接保存，iPhone 可存入“照片”</span>
               </div>
               <ul id="formatsList" class="formats-list"></ul>
             </div>
@@ -276,8 +276,20 @@
     </div>
   </dialog>
 
+  <!-- iOS 降级图片查看浮层（仅在不支持 Web Share 文件的极少数环境下作为兜底，不跳转离开 PWA） -->
+  <dialog id="imageFallbackDialog" class="sheet-dialog fallback-image-dialog">
+    <div class="dialog-header">
+      <h2>长按图片保存到相册</h2>
+      <button type="button" class="close-btn" data-close="imageFallbackDialog" aria-label="关闭">✕</button>
+    </div>
+    <div class="dialog-body fallback-image-body">
+      <img id="fallbackImageEl" alt="原图预览" />
+      <p class="tip-banner">长按上方原图，选择「存储到“照片”」即可保存，无需离开页面。</p>
+    </div>
+  </dialog>
+
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="/static/app.js?v=13"></script>
+  <script src="/static/app.js?v=14"></script>
 </body>
 </html>
