@@ -376,20 +376,42 @@ async def api_download(
     )
 
 
-# PWA 根路径文件（确保 Service Worker 作用域覆盖全站）
+# PWA 根路径文件（确保 Service Worker 作用域覆盖全站且能及时发现新版）
 @app.get("/manifest.webmanifest")
 async def serve_manifest() -> FileResponse:
-    return FileResponse(STATIC_DIR / "manifest.webmanifest", media_type="application/manifest+json")
+    return FileResponse(
+        STATIC_DIR / "manifest.webmanifest",
+        media_type="application/manifest+json",
+        headers={"Cache-Control": "no-cache"},
+    )
 
 
 @app.get("/sw.js")
 async def serve_sw() -> FileResponse:
-    return FileResponse(STATIC_DIR / "sw.js", media_type="application/javascript")
+    return FileResponse(
+        STATIC_DIR / "sw.js",
+        media_type="application/javascript",
+        headers={"Cache-Control": "no-cache, no-store, must-revalidate"},
+    )
 
 
 @app.get("/")
 async def serve_index() -> FileResponse:
-    return FileResponse(STATIC_DIR / "index.html")
+    return FileResponse(
+        STATIC_DIR / "index.html",
+        headers={"Cache-Control": "no-cache"},
+    )
+
+
+@app.middleware("http")
+async def add_static_cache_headers(request: Request, call_next):
+    resp = await call_next(request)
+    if request.url.path.startswith("/static/") and resp.status_code == 200:
+        if "v" in request.query_params:
+            resp.headers.setdefault("Cache-Control", "public, max-age=31536000, immutable")
+        else:
+            resp.headers.setdefault("Cache-Control", "public, max-age=86400")
+    return resp
 
 
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")

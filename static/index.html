@@ -13,7 +13,25 @@
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="/static/icons/icon.svg" />
   <link rel="apple-touch-icon" sizes="180x180" href="/static/icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="/static/app.css?v=14" />
+  <style>
+    /* 首帧关键底色，防止 iOS PWA 冷启动闪白屏 */
+    html, body { margin: 0; background: #edf2fb; color: #0f172a; }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]), :root:not([data-theme="light"]) body {
+        background: #080c14; color: #f1f5f9;
+      }
+    }
+    :root[data-theme="dark"], :root[data-theme="dark"] body {
+      background: #080c14; color: #f1f5f9;
+    }
+  </style>
+  <script>
+    try {
+      var t = localStorage.getItem("xsave_theme");
+      if (t === "dark" || t === "light") document.documentElement.setAttribute("data-theme", t);
+    } catch (e) {}
+  </script>
+  <link rel="stylesheet" href="/static/app.css?v=15" />
 </head>
 <body>
   <!-- 柔和极光与细腻点阵氛围背景 -->
@@ -290,6 +308,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="/static/app.js?v=14"></script>
+  <script src="/static/app.js?v=15" defer></script>
 </body>
 </html>
