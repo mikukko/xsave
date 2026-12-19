@@ -1,17 +1,21 @@
-const CACHE_NAME = "xsave-shell-v15";
+const CACHE_NAME = "xsave-shell-v16";
 const SHELL_ASSETS = [
   "/",
-  "/static/app.css?v=14",
-  "/static/app.js?v=14",
-  "/manifest.webmanifest",
+  "/static/app.css?v=15",
+  "/static/app.js?v=15",
+  "/static/icons/icon.svg",
   "/static/icons/apple-touch-icon.png",
   "/static/icons/icon-192.png",
   "/static/icons/icon-512.png",
+  "/manifest.webmanifest",
 ];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_ASSETS)).then(() => self.skipWaiting())
+    caches
+      .open(CACHE_NAME)
+      .then((cache) => cache.addAll(SHELL_ASSETS))
+      .then(() => self.skipWaiting())
   );
 });
 
@@ -26,22 +30,50 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   const req = event.request;
-  const url = new URL(req.url);
+  if (req.method !== "GET") return;
 
-  // API 与视频代理永不走缓存
-  if (url.pathname.startsWith("/api/") || req.method !== "GET") {
+  const url = new URL(req.url);
+  // 仅拦截同源非 API 静态与页面请求，避免拖慢外部媒体/API
+  if (url.origin !== self.location.origin || url.pathname.startsWith("/api/")) {
     return;
   }
 
-  event.respondWith(
-    fetch(req)
-      .then((resp) => {
-        if (resp.ok && url.origin === self.location.origin) {
-          const clone = resp.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
+  // 1) 页面导航请求（/）：Stale-While-Revalidate —— 优先 0ms 秒吐本地缓存，后台静默刷新
+  if (req.mode === "navigate" || url.pathname === "/") {
+    event.respondWith(
+      caches.open(CACHE_NAME).then(async (cache) => {
+        const cached = await cache.match("/") || await cache.match(req);
+        const networkPromise = fetch(req)
+          .then((resp) => {
+            if (resp && resp.ok) {
+              cache.put("/", resp.clone());
+            }
+            return resp;
+          })
+          .catch(() => cached);
+
+        if (cached) {
+          event.waitUntil(networkPromise);
+          return cached;
         }
-        return resp;
+        return networkPromise;
       })
-      .catch(() => caches.match(req))
+    );
+    return;
+  }
+
+  // 2) 带版本号或静态图标资源：Cache-First —— 直接命中本地缓存，彻底消灭启动网络等待
+  event.respondWith(
+    caches.open(CACHE_NAME).then(async (cache) => {
+      const cached = await cache.match(req);
+      if (cached) {
+        return cached;
+      }
+      const resp = await fetch(req);
+      if (resp && resp.ok) {
+        cache.put(req, resp.clone());
+      }
+      return resp;
+    })
   );
 });
