@@ -948,7 +948,8 @@
   }
 
   if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).catch(() => {});
+    // 使用带版本号的 SW URL 穿透 Cloudflare 对 .js 的默认边缘缓存
+    navigator.serviceWorker.register("/sw.js?v=18", { scope: "/", updateViaCache: "none" }).catch(() => {});
   }
 
   initTheme();
