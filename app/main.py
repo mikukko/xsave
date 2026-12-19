@@ -400,7 +400,26 @@ async def serve_sw() -> FileResponse:
     )
 
 
-@app.get("/")
+@app.get("/favicon.ico")
+async def serve_favicon() -> FileResponse:
+    return FileResponse(
+        STATIC_DIR / "icons" / "favicon.ico",
+        media_type="image/x-icon",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
+
+
+@app.get("/apple-touch-icon.png")
+@app.get("/apple-touch-icon-precomposed.png")
+async def serve_apple_touch_icon() -> FileResponse:
+    return FileResponse(
+        STATIC_DIR / "icons" / "apple-touch-icon.png",
+        media_type="image/png",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
+
+
+@app.api_route("/", methods=["GET", "HEAD"])
 async def serve_index() -> FileResponse:
     return FileResponse(
         STATIC_DIR / "index.html",

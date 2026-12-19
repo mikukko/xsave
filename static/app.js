@@ -947,13 +947,23 @@
     runParse(queryUrl);
   }
 
-  if ("serviceWorker" in navigator) {
-    // 使用带版本号的 SW URL 穿透 Cloudflare 对 .js 的默认边缘缓存
-    navigator.serviceWorker.register("/sw.js?v=18", { scope: "/", updateViaCache: "none" }).catch(() => {});
-  }
-
   initTheme();
   updatePasteButton();
   renderHistory();
-  refreshStatus();
+
+  // 将非关键后台任务延后到首帧渲染完成之后，避免冷启动时抢占主线程与网络
+  const schedulePostBoot = () => {
+    setTimeout(() => {
+      if ("serviceWorker" in navigator) {
+        // 使用带版本号的 SW URL 穿透 Cloudflare 对 .js 的默认边缘缓存
+        navigator.serviceWorker.register("/sw.js?v=19", { scope: "/", updateViaCache: "none" }).catch(() => {});
+      }
+      refreshStatus();
+    }, 150);
+  };
+  if (document.readyState === "complete") {
+    schedulePostBoot();
+  } else {
+    window.addEventListener("load", schedulePostBoot, { once: true });
+  }
 })();
