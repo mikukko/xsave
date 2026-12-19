@@ -1,4 +1,4 @@
-const CACHE_NAME = "xsave-shell-v16";
+const CACHE_NAME = "xsave-shell-v17";
 const SHELL_ASSETS = [
   "/",
   "/static/app.css?v=15",
@@ -33,8 +33,12 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
 
   const url = new URL(req.url);
-  // 仅拦截同源非 API 静态与页面请求，避免拖慢外部媒体/API
-  if (url.origin !== self.location.origin || url.pathname.startsWith("/api/")) {
+  // 仅拦截同源非 API / 非 Cloudflare 内部路径的静态与页面请求
+  if (
+    url.origin !== self.location.origin ||
+    url.pathname.startsWith("/api/") ||
+    url.pathname.startsWith("/cdn-cgi/")
+  ) {
     return;
   }
 
