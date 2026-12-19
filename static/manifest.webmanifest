@@ -1,7 +1,7 @@
 {
-  "name": "XSave 视频保存",
+  "name": "XSave — X 媒体保存",
   "short_name": "XSave",
-  "description": "自建 X (Twitter) 最高清视频解析与保存工具，支持敏感视频与 iOS 快捷指令。",
+  "description": "自建 X (Twitter) 最高清视频、动图 GIF 与原图解析与保存工具。",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
