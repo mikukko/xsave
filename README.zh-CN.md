@@ -1,5 +1,7 @@
 # XSave
 
+[![License: MITNC-1.1](https://img.shields.io/badge/License-MITNC--1.1-red.svg)](https://github.com/the-shop/mitnc/blob/v1.1/LICENSE)
+
 [English](README.md) | 简体中文
 
 轻量级自托管 **X (Twitter)** 媒体解析与下载服务，提供桌面宽屏 / 移动端自适应 PWA 页面与简洁 JSON API。粘贴任意推文链接即可自动识别视频、GIF 动图或图片并提取最高清版本。
