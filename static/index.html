@@ -126,11 +126,11 @@
               type="text"
               inputmode="url"
               enterkeyhint="go"
-              placeholder="粘贴 x.com 推文链接"
+              placeholder="粘贴推文链接，自动解析"
               aria-label="推文链接"
               spellcheck="false"
             />
-            <button type="button" id="btnPasteClear" class="inline-action">粘贴</button>
+            <button type="button" id="btnPasteClear" class="inline-action" hidden>粘贴</button>
           </div>
           <button type="submit" id="btnSubmit" class="primary-submit">
             <span class="btn-label">解析</span>
@@ -332,6 +332,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="/static/app.js?v=19" defer></script>
+  <script src="/static/app.js?v=20" defer></script>
 </body>
 </html>

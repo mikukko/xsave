@@ -52,6 +52,8 @@
   };
 
   let currentResult = null;
+  let activeParse = null;
+  let clipboardPermission = null;
   let currentPhotosForBatch = [];
   let historyExpanded = false;
   let historyPage = 1;
@@ -366,7 +368,30 @@
   }
 
   function updatePasteButton() {
-    els.btnPasteClear.textContent = els.urlInput.value.trim() ? "清空" : "粘贴";
+    const hasText = Boolean(els.urlInput.value.trim());
+    els.btnPasteClear.textContent = hasText ? "清空" : "粘贴";
+    els.btnPasteClear.hidden = !hasText && clipboardPermission?.state !== "granted";
+  }
+
+  async function initPasteButton() {
+    updatePasteButton();
+    if (!navigator.clipboard?.readText || !navigator.permissions?.query) return;
+    try {
+      clipboardPermission = await navigator.permissions.query({ name: "clipboard-read" });
+      clipboardPermission.onchange = updatePasteButton;
+      updatePasteButton();
+    } catch {
+      // Safari 等浏览器只使用输入框的原生粘贴，避免触发额外的读取确认。
+    }
+  }
+
+  function parsePastedLink(text) {
+    // 只自动提交链接，避免将分享文案或无关的剪贴板内容发给服务端。
+    const tweet = text.match(
+      /(?:https?:\/\/|\b)(?:www\.|mobile\.)?(?:x\.com|twitter\.com|fxtwitter\.com|vxtwitter\.com|fixupx\.com|fixvx\.com)\/(?:i\/web\/|[\w-]+\/)?status(?:es)?\/\d+/i
+    );
+    const link = tweet || text.match(/https?:\/\/(?:www\.)?t\.co\/[a-z0-9]+/i);
+    if (link) runParse(link[0]);
   }
 
   async function refreshStatus() {
@@ -398,7 +423,15 @@
     els.errorBox.classList.add("hidden");
   }
 
+  function setActiveParse(controller) {
+    activeParse = controller;
+    els.btnSubmit.disabled = Boolean(controller);
+    els.btnSubmit.classList.toggle("loading", Boolean(controller));
+  }
+
   function resetResult() {
+    activeParse?.abort();
+    setActiveParse(null);
     currentResult = null;
     currentPhotosForBatch = [];
     readyFileCache.clear();
@@ -823,15 +856,17 @@
     }
 
     resetResult();
-    els.btnSubmit.disabled = true;
-    els.btnSubmit.classList.add("loading");
+    const controller = new AbortController();
+    setActiveParse(controller);
+    const { signal } = controller;
 
     const engine = els.chkForceYtdlp.checked ? "ytdlp" : "auto";
     const params = new URLSearchParams({ url: input, engine });
 
     try {
-      const resp = await fetch(`/api/parse?${params.toString()}`);
+      const resp = await fetch(`/api/parse?${params.toString()}`, { signal });
       const payload = await resp.json().catch(() => ({}));
+      if (signal.aborted) return;
 
       if (!resp.ok || !payload.ok) {
         showError(payload.error || "解析失败，请稍后重试。", Boolean(payload.need_cookies));
@@ -841,10 +876,9 @@
       renderResult(payload.data);
       saveHistory(payload.data);
     } catch (err) {
-      showError(`网络请求异常：${err.message || err}`);
+      if (!signal.aborted) showError(`网络请求异常：${err.message || err}`);
     } finally {
-      els.btnSubmit.disabled = false;
-      els.btnSubmit.classList.remove("loading");
+      if (!signal.aborted) setActiveParse(null);
     }
   }
 
@@ -865,19 +899,17 @@
     runParse();
   });
 
-  els.urlInput.addEventListener("input", () => {
+  els.urlInput.addEventListener("input", (event) => {
     updatePasteButton();
     const val = els.urlInput.value.trim();
-    if (!val) {
-      resetResult();
-      return;
-    }
+    if (!val || activeParse) resetResult();
     if (currentResult) {
       const typedId = extractTweetIdFromText(val);
       if (!typedId || typedId !== currentResult.tweet_id) {
         resetResult();
       }
     }
+    if (event.inputType === "insertFromPaste") parsePastedLink(val);
   });
 
   els.btnPasteClear.addEventListener("click", async () => {
@@ -888,17 +920,23 @@
       els.urlInput.focus();
       return;
     }
+    if (clipboardPermission?.state !== "granted") return;
     try {
-      const text = await navigator.clipboard.readText();
+      const text = (await navigator.clipboard.readText()).trim();
+      if (els.urlInput.value.trim()) return;
       if (text) {
-        els.urlInput.value = text.trim();
+        els.urlInput.value = text;
         updatePasteButton();
-        runParse(text.trim());
+        if (/^\d{10,22}$/.test(text)) {
+          runParse(text);
+        } else {
+          parsePastedLink(text);
+        }
       } else {
         showToast("剪贴板为空");
       }
     } catch {
-      showToast("请长按输入框手动粘贴");
+      showToast("请在输入框中直接粘贴");
       els.urlInput.focus();
     }
   });
@@ -948,7 +986,7 @@
   }
 
   initTheme();
-  updatePasteButton();
+  initPasteButton();
   renderHistory();
 
   // 将非关键后台任务延后到首帧渲染完成之后，避免冷启动时抢占主线程与网络
@@ -956,7 +994,7 @@
     setTimeout(() => {
       if ("serviceWorker" in navigator) {
         // 使用带版本号的 SW URL 穿透 Cloudflare 对 .js 的默认边缘缓存
-        navigator.serviceWorker.register("/sw.js?v=19", { scope: "/", updateViaCache: "none" }).catch(() => {});
+        navigator.serviceWorker.register("/sw.js?v=20", { scope: "/", updateViaCache: "none" }).catch(() => {});
       }
       refreshStatus();
     }, 150);

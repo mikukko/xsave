@@ -1,8 +1,8 @@
-const CACHE_NAME = "xsave-shell-v19";
+const CACHE_NAME = "xsave-shell-v20";
 const SHELL_ASSETS = [
   "/",
   "/static/app.css?v=19",
-  "/static/app.js?v=19",
+  "/static/app.js?v=20",
   "/static/icons/icon.svg",
   "/static/icons/apple-touch-icon.png",
   "/static/icons/icon-192.png",
